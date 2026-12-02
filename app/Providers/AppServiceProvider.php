@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -27,5 +30,32 @@ class AppServiceProvider extends ServiceProvider
 
             return false;
         }, E_WARNING);
+
+        $this->configureRateLimiting();
+    }
+
+    /**
+     * Batas permintaan untuk jalur autentikasi, pengajuan, dan unggah dokumen.
+     */
+    protected function configureRateLimiting(): void
+    {
+        RateLimiter::for('login', fn (Request $request): array => [
+            Limit::perMinute(5)->by('login|'.mb_strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perMinute(20)->by('login-ip|'.$request->ip()),
+        ]);
+
+        RateLimiter::for('register', fn (Request $request): array => [
+            Limit::perMinutes(10, 5)->by('register|'.$request->ip()),
+            Limit::perDay(30)->by('register-day|'.$request->ip()),
+        ]);
+
+        RateLimiter::for('booking-submit', fn (Request $request): Limit => Limit::perHour(10)
+            ->by('booking|'.($request->user()?->id ?? $request->ip())));
+
+        RateLimiter::for('uploads', fn (Request $request): Limit => Limit::perMinute(20)
+            ->by('upload|'.($request->user()?->id ?? $request->ip())));
+
+        RateLimiter::for('document-access', fn (Request $request): Limit => Limit::perMinute(60)
+            ->by('doc-access|'.($request->user()?->id ?? $request->ip())));
     }
 }

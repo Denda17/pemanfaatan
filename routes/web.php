@@ -12,9 +12,13 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 
 // Autentikasi Pemohon / Calon Mitra
 Route::get('/daftar', [AuthController::class, 'showRegister'])->name('register');
-Route::post('/daftar', [AuthController::class, 'register'])->name('register.submit');
+Route::post('/daftar', [AuthController::class, 'register'])
+    ->middleware('throttle:register')
+    ->name('register.submit');
 Route::get('/masuk', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/masuk', [AuthController::class, 'login'])->name('login.submit');
+Route::post('/masuk', [AuthController::class, 'login'])
+    ->middleware('throttle:login')
+    ->name('login.submit');
 Route::post('/keluar', [AuthController::class, 'logout'])->name('logout');
 
 Route::get('/katalog', [AssetCatalogController::class, 'index'])->name('catalog.index');
@@ -26,7 +30,7 @@ Route::get('/dasar-hukum/preview/{slug}', [RegulasiController::class, 'preview']
 Route::get('/dasar-hukum/unduh/{slug}', [RegulasiController::class, 'download'])->name('regulasi.download');
 
 Route::post('/aset/{slug}/booking', [BookingController::class, 'store'])
-    ->middleware('auth')
+    ->middleware(['auth', 'throttle:booking-submit'])
     ->name('booking.store');
 
 Route::get('/pengajuan-saya', [BookingController::class, 'myBookings'])
@@ -51,23 +55,23 @@ Route::get('/status-booking/{kode}/surat-badan-hukum', [BookingController::class
     ->name('booking.surat-badan-hukum');
 
 Route::post('/status-booking/{kode}/upload-dokumen', [BookingController::class, 'uploadDocument'])
-    ->middleware('auth')
+    ->middleware(['auth', 'throttle:uploads'])
     ->name('booking.upload-dokumen');
 
 Route::post('/status-booking/{kode}/upload-all', [BookingController::class, 'uploadAllDocuments'])
-    ->middleware('auth')
+    ->middleware(['auth', 'throttle:uploads'])
     ->name('booking.upload-all');
 
 Route::post('/status-booking/{kode}/minta-kode-termin', [BookingController::class, 'requestTerminPaymentCode'])
-    ->middleware('auth')
+    ->middleware(['auth', 'throttle:uploads'])
     ->name('booking.request-termin-code');
 
 Route::post('/status-booking/{kode}/upload-termin', [BookingController::class, 'uploadTerminPayment'])
-    ->middleware('auth')
+    ->middleware(['auth', 'throttle:uploads'])
     ->name('booking.upload-termin');
 
 // Akses Aman Dokumen Permohonan & Pembayaran (UU PDP)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'throttle:document-access'])->group(function () {
     Route::get('/booking-documents/{document}/view', [BookingDocumentAccessController::class, 'viewDocument'])
         ->name('booking.documents.view');
     Route::get('/booking-documents/{document}/download', [BookingDocumentAccessController::class, 'downloadDocument'])
@@ -87,4 +91,4 @@ Route::get('/admin/login', function () {
     return redirect()->route('login');
 })->name('filament.admin.auth.login');
 
-Route::post('/admin/login', [AuthController::class, 'login']);
+Route::post('/admin/login', [AuthController::class, 'login'])->middleware('throttle:login');

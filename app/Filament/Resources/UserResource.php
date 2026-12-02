@@ -6,6 +6,7 @@ use App\Filament\Resources\UserResource\Pages;
 use App\Models\User;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -23,6 +24,14 @@ class UserResource extends Resource
     protected static ?string $pluralModelLabel = 'Manajemen Pengguna';
 
     protected static ?int $navigationSort = 5;
+
+    /**
+     * Peran/status dikunci untuk akun sendiri dan untuk Kepala UPTD (alihkan jabatan dahulu).
+     */
+    public static function isRoleLocked(?User $record): bool
+    {
+        return $record !== null && ($record->is(auth()->user()) || $record->is_kepala_uptd);
+    }
 
     public static function form(Form $form): Form
     {
@@ -61,11 +70,15 @@ class UserResource extends Resource
                                         'admin' => 'Administrator UPTD (Akses Backoffice Panel)',
                                     ])
                                     ->default('peminat')
+                                    ->disabled(fn (?User $record): bool => static::isRoleLocked($record))
+                                    ->dehydrated(fn (?User $record): bool => ! static::isRoleLocked($record))
                                     ->required(),
 
                                 Forms\Components\Toggle::make('is_active')
                                     ->label('Status Akun Aktif')
                                     ->helperText('Jika dinonaktifkan, pengguna tidak dapat masuk ke sistem.')
+                                    ->disabled(fn (?User $record): bool => static::isRoleLocked($record))
+                                    ->dehydrated(fn (?User $record): bool => ! static::isRoleLocked($record))
                                     ->default(true),
                             ])
                             ->columns(2),
@@ -148,6 +161,12 @@ class UserResource extends Resource
                         default => 'Peminat Sewa',
                     }),
 
+                Tables\Columns\IconColumn::make('is_kepala_uptd')
+                    ->label('Kepala UPTD')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-star')
+                    ->falseIcon(''),
+
                 Tables\Columns\TextColumn::make('tipe_pemohon')
                     ->label('Kategori')
                     ->badge()
@@ -204,6 +223,22 @@ class UserResource extends Resource
                     ->falseLabel('Nonaktif / Suspend'),
             ])
             ->actions([
+                Tables\Actions\Action::make('jadikan_kepala')
+                    ->label('Jadikan Kepala UPTD')
+                    ->icon('heroicon-o-star')
+                    ->color('warning')
+                    ->visible(fn (User $record): bool => (bool) auth()->user()?->isKepalaUptd()
+                        && $record->isAdmin() && $record->is_active && ! $record->is_kepala_uptd)
+                    ->requiresConfirmation()
+                    ->modalDescription('Jabatan Kepala UPTD akan dialihkan ke pengguna ini. Anda tidak lagi memiliki kewenangan Kepala.')
+                    ->action(function (User $record): void {
+                        $record->makeKepalaUptd();
+
+                        Notification::make()
+                            ->title("{$record->name} kini Kepala UPTD")
+                            ->success()
+                            ->send();
+                    }),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
             ])

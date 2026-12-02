@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 class User extends Authenticatable implements FilamentUser
 {
@@ -39,17 +40,42 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'is_kepala_uptd' => 'boolean',
         ];
     }
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return ($this->role === 'admin' || str_ends_with($this->email, '@pemanfaatan.jabarprov.go.id')) && $this->is_active;
+        return $this->isAdmin() && $this->is_active;
     }
 
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    /**
+     * Kepala UPTD: admin aktif dengan kewenangan tambahan (misalnya memulihkan permohonan yang ditolak).
+     */
+    public function isKepalaUptd(): bool
+    {
+        return $this->isAdmin() && $this->is_active && (bool) $this->is_kepala_uptd;
+    }
+
+    /**
+     * Tetapkan pengguna ini sebagai satu-satunya Kepala UPTD (jabatan sebelumnya dialihkan).
+     */
+    public function makeKepalaUptd(): void
+    {
+        DB::transaction(function () {
+            static::query()->where('is_kepala_uptd', true)->where('id', '!=', $this->id)->update(['is_kepala_uptd' => false]);
+            $this->forceFill(['is_kepala_uptd' => true])->save();
+        });
+    }
+
+    public static function activeAdminCount(): int
+    {
+        return static::query()->where('role', 'admin')->where('is_active', true)->count();
     }
 
     public function isPemohon(): bool
