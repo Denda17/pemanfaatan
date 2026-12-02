@@ -320,6 +320,9 @@ class BookingResource extends Resource
                                         Forms\Components\Textarea::make('alasan_penolakan')
                                             ->label('Alasan Penolakan (Jika Ditolak / Batal)')
                                             ->visible(fn (Forms\Get $get) => in_array($get('status'), ['rejected', 'expired']))
+                                            ->required(fn (Forms\Get $get) => in_array($get('status'), ['rejected', 'expired']))
+                                            ->minLength(10)
+                                            ->helperText('Alasan ini dikirim ke pemohon lewat email dan ditampilkan di portal.')
                                             ->rows(2),
 
                                         Forms\Components\DateTimePicker::make('tanggal_booking')
@@ -339,7 +342,7 @@ class BookingResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['asset']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['asset', 'assetUnit']))
             ->columns([
                 Tables\Columns\TextColumn::make('kode_booking')
                     ->label('Kode Booking')
@@ -358,7 +361,11 @@ class BookingResource extends Resource
                     ->wrap()
                     ->limit(42)
                     ->tooltip(fn (Booking $record): ?string => $record->asset?->nama_objek)
-                    ->description(fn (Booking $record): string => ($record->unit_names_text ? 'Unit: '.$record->unit_names_text.' • ' : '').($record->asset?->kabupaten_kota ?? '-'))
+                    ->description(function (Booking $record): string {
+                        $unitNames = $record->unit_names_text;
+
+                        return ($unitNames ? 'Unit: '.$unitNames.' • ' : '').($record->asset?->kabupaten_kota ?? '-');
+                    })
                     ->searchable(),
 
                 Tables\Columns\TextColumn::make('nama_pemohon')
@@ -615,7 +622,16 @@ class BookingResource extends Resource
                                     static::statusOptionsFor($record),
                                     [$record->status => true]
                                 ))
+                                ->live()
                                 ->required(),
+
+                            Forms\Components\Textarea::make('alasan_penolakan')
+                                ->label('Alasan Penolakan')
+                                ->helperText('Alasan ini dikirim ke pemohon lewat email dan ditampilkan di portal.')
+                                ->visible(fn (Forms\Get $get): bool => in_array($get('status'), ['rejected', 'expired'], true))
+                                ->required(fn (Forms\Get $get): bool => in_array($get('status'), ['rejected', 'expired'], true))
+                                ->minLength(10)
+                                ->rows(2),
 
                             Forms\Components\Textarea::make('catatan_admin')
                                 ->label('Catatan Petugas UPTD')
@@ -647,6 +663,7 @@ class BookingResource extends Resource
                                 'status' => $data['status'],
                                 'catatan_admin' => $data['catatan_admin'] ? ($record->catatan_admin."\n".now()->format('d/m/Y H:i').': '.$data['catatan_admin']) : $record->catatan_admin,
                                 'petugas_uptd_id' => Auth::id(),
+                                'alasan_penolakan' => filled($data['alasan_penolakan'] ?? null) ? $data['alasan_penolakan'] : $record->alasan_penolakan,
                             ]);
 
                             // Sinkronkan status aset dan deadline secara cerdas
