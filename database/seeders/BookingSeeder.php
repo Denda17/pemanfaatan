@@ -17,7 +17,7 @@ class BookingSeeder extends Seeder
         $requirements = BookingRequirement::all();
 
         // Buat akun user peminat contoh
-        $peminat1 = User::updateOrCreate(
+        $peminat1 = User::unguarded(fn () => User::updateOrCreate(
             ['email' => 'andi.wijaya@gmail.com'],
             [
                 'name' => 'Andi Wijaya',
@@ -27,9 +27,9 @@ class BookingSeeder extends Seeder
                 'password' => bcrypt('password'),
                 'email_verified_at' => now(),
             ]
-        );
+        ));
 
-        $peminat2 = User::updateOrCreate(
+        $peminat2 = User::unguarded(fn () => User::updateOrCreate(
             ['email' => 'siti.nurhaliza@koperasijabar.co.id'],
             [
                 'name' => 'Siti Nurhaliza',
@@ -39,7 +39,7 @@ class BookingSeeder extends Seeder
                 'password' => bcrypt('password'),
                 'email_verified_at' => now(),
             ]
-        );
+        ));
 
         // Ambil beberapa aset
         $assetTersedia = Asset::where('status_ketersediaan', 'tersedia')->first();

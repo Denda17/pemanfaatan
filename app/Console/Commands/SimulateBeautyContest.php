@@ -129,11 +129,11 @@ class SimulateBeautyContest extends Command
         Storage::disk('local')->put($pdfPath, $dummyPdfContent);
 
         // 3. Buat User 1 (PT Kreatif Nusantara Mandiri)
-        $user1 = User::create([
+        $user1 = User::unguarded(fn () => User::create([
             'name' => 'PT Kreatif Nusantara Mandiri',
             'email' => 'pt.kreatif@demo.test',
             'password' => Hash::make('password'),
-            'role' => 'user',
+            'role' => 'peminat',
             'phone' => '081223344551',
             'instansi' => 'PT Kreatif Nusantara Mandiri',
             'tipe_pemohon' => 'perusahaan',
@@ -142,14 +142,14 @@ class SimulateBeautyContest extends Command
             'alamat' => 'Jl. Ir. H. Juanda No. 120, Dago, Kota Bandung',
             'is_active' => true,
             'email_verified_at' => Carbon::now(),
-        ]);
+        ]));
 
         // 4. Buat User 2 (CV Berkah Sinergi Jabar)
-        $user2 = User::create([
+        $user2 = User::unguarded(fn () => User::create([
             'name' => 'CV Berkah Sinergi Jabar',
             'email' => 'cv.berkah@demo.test',
             'password' => Hash::make('password'),
-            'role' => 'user',
+            'role' => 'peminat',
             'phone' => '081223344552',
             'instansi' => 'CV Berkah Sinergi Jabar',
             'tipe_pemohon' => 'perusahaan',
@@ -158,7 +158,7 @@ class SimulateBeautyContest extends Command
             'alamat' => 'Jl. Braga No. 45, Sumur Bandung, Kota Bandung',
             'is_active' => true,
             'email_verified_at' => Carbon::now(),
-        ]);
+        ]));
 
         $this->line('2. Dibuatkan 2 Akun Pengguna Peminat Sah:');
         $this->line('   - Peminat 1: pt.kreatif@demo.test (Pass: password)');

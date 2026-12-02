@@ -15,7 +15,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::updateOrCreate(
+        User::unguarded(fn () => User::updateOrCreate(
             ['email' => 'admin@pemanfaatan.jabarprov.go.id'],
             [
                 'name' => 'Admin UPTD Pengamanan & Pemanfaatan Aset',
@@ -25,9 +25,9 @@ class DatabaseSeeder extends Seeder
                 'password' => bcrypt('password'),
                 'email_verified_at' => now(),
             ]
-        );
+        ));
 
-        User::updateOrCreate(
+        User::unguarded(fn () => User::updateOrCreate(
             ['email' => 'sihabudindenda28@gmail.com'],
             [
                 'name' => 'Denda Sihabudin',
@@ -37,7 +37,7 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]
-        );
+        ));
 
         $this->call([
             AssetSeeder::class,

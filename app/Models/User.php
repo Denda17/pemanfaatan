@@ -18,7 +18,6 @@ class User extends Authenticatable implements FilamentUser
         'name',
         'email',
         'password',
-        'role',
         'tipe_pemohon',
         'nik',
         'nib',

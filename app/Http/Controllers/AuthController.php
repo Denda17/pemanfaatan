@@ -45,14 +45,14 @@ class AuthController extends Controller
             'agree.accepted' => 'Pernyataan keabsahan data dan kepatuhan regulasi wajib disetujui.',
         ]);
 
-        $user = User::create([
+        $user = new User([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => $validated['password'], // Eloquent cast 'hashed' hashes this
-            'role' => 'peminat',
             'phone' => $validated['phone'],
             'is_active' => true,
         ]);
+        $user->forceFill(['role' => 'peminat'])->save();
 
         // Sesuai ketentuan: JANGAN langsung login. Arahkan ke halaman login agar user menginput ulang kredensial.
         return redirect()->route('login')
