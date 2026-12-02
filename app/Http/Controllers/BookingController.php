@@ -348,7 +348,7 @@ class BookingController extends Controller
         $user = Auth::user();
 
         // Otorisasi: hanya pemilik permohonan atau admin yang dapat melihat status
-        abort_unless($booking->isOwnedBy($user), 403, 'Anda tidak memiliki hak akses untuk melihat permohonan ini.');
+        abort_unless($user?->can('view', $booking), 403, 'Anda tidak memiliki hak akses untuk melihat permohonan ini.');
 
         // Evaluasi otomatis jika batas waktu telah berakhir
         if ($booking->asset?->isMultiUnit()) {
@@ -416,7 +416,7 @@ class BookingController extends Controller
         $user = Auth::user();
 
         // Otorisasi: hanya pemilik booking atau admin
-        abort_unless($booking->isOwnedBy($user), 403, 'Anda tidak memiliki hak akses untuk mengunduh dokumen permohonan ini.');
+        abort_unless($user?->can('downloadTemplate', $booking), 403, 'Anda tidak memiliki hak akses untuk mengunduh dokumen permohonan ini.');
 
         // Mode template mentah (dengan perihal disesuaikan jenis aset)
         if ($request->query('mode') === 'raw') {
@@ -437,7 +437,7 @@ class BookingController extends Controller
         $booking = Booking::where('kode_booking', $kode)->firstOrFail();
         $user = Auth::user();
 
-        abort_unless($booking->isOwnedBy($user), 403, 'Anda tidak memiliki hak akses untuk mengunduh template permohonan ini.');
+        abort_unless($user?->can('downloadTemplate', $booking), 403, 'Anda tidak memiliki hak akses untuk mengunduh template permohonan ini.');
 
         $templatePath = base_path('docs/data/Template Surat Pernyataan.docx');
         if (! file_exists($templatePath)) {
@@ -452,7 +452,7 @@ class BookingController extends Controller
         $booking = Booking::where('kode_booking', $kode)->firstOrFail();
         $user = Auth::user();
 
-        abort_unless($booking->isOwnedBy($user), 403, 'Anda tidak memiliki hak akses untuk mengunduh template permohonan ini.');
+        abort_unless($user?->can('downloadTemplate', $booking), 403, 'Anda tidak memiliki hak akses untuk mengunduh template permohonan ini.');
 
         $templatePath = base_path('docs/data/Template Surat Keterangan Badan Hukum_Usaha.docx');
         if (! file_exists($templatePath)) {
@@ -468,7 +468,7 @@ class BookingController extends Controller
         $user = Auth::user();
 
         // Otorisasi
-        abort_unless($booking->isOwnedBy($user), 403, 'Anda tidak memiliki hak akses untuk mengunggah dokumen pada permohonan ini.');
+        abort_unless($user?->can('uploadDocuments', $booking), 403, 'Anda tidak memiliki hak akses untuk mengunggah dokumen pada permohonan ini.');
 
         // Proteksi status selesai / ditolak
         if (in_array($booking->status, ['rejected', 'cancelled'], true)) {
@@ -568,7 +568,7 @@ class BookingController extends Controller
         $user = Auth::user();
 
         // Otorisasi
-        abort_unless($booking->isOwnedBy($user), 403, 'Anda tidak memiliki hak akses untuk mengunggah dokumen pada permohonan ini.');
+        abort_unless($user?->can('uploadDocuments', $booking), 403, 'Anda tidak memiliki hak akses untuk mengunggah dokumen pada permohonan ini.');
 
         // Proteksi status selesai / ditolak
         if (in_array($booking->status, ['rejected', 'cancelled'], true)) {
@@ -679,7 +679,7 @@ class BookingController extends Controller
         $booking = Booking::where('kode_booking', $kode)->firstOrFail();
         $user = Auth::user();
 
-        abort_unless($booking->isOwnedBy($user), 403, 'Anda tidak memiliki hak akses untuk mengajukan kode pembayaran pada permohonan ini.');
+        abort_unless($user?->can('requestTerminCode', $booking), 403, 'Anda tidak memiliki hak akses untuk mengajukan kode pembayaran pada permohonan ini.');
 
         if ($booking->skema_pembayaran !== 'bertahap') {
             return back()->with('error', 'Permintaan kode pembayaran termin hanya berlaku untuk skema pembayaran bertahap.');
@@ -737,7 +737,7 @@ class BookingController extends Controller
         $booking = Booking::where('kode_booking', $kode)->firstOrFail();
         $user = Auth::user();
 
-        abort_unless($booking->isOwnedBy($user), 403, 'Anda tidak memiliki hak akses untuk mengunggah setoran termin pada permohonan ini.');
+        abort_unless($user?->can('uploadTermin', $booking), 403, 'Anda tidak memiliki hak akses untuk mengunggah setoran termin pada permohonan ini.');
 
         $validated = $request->validate([
             'termin_ke' => 'required|integer|min:1|max:'.max(1, (int) $booking->durasi_sewa_tahun),

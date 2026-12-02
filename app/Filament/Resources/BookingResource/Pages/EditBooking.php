@@ -137,7 +137,7 @@ class EditBooking extends EditRecord
                 ->label('Pulihkan Permohonan')
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('warning')
-                ->visible(fn (Booking $record): bool => $record->status === 'rejected' && (bool) Auth::user()?->isKepalaUptd())
+                ->visible(fn (Booking $record): bool => (bool) Auth::user()?->can('restoreRejected', $record))
                 ->requiresConfirmation()
                 ->modalHeading('Pulihkan Permohonan yang Ditolak')
                 ->modalDescription('Permohonan akan kembali ke tahap Verifikasi Berkas. Kewenangan khusus Kepala UPTD. Tindakan ini dicatat pada riwayat status dan pemohon akan diberi tahu.')

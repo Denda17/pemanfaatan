@@ -57,7 +57,7 @@ class BookingDocumentAccessController extends Controller
         $booking = $payment->booking;
         $user = Auth::user();
 
-        if (! $booking || ! $booking->isOwnedBy($user)) {
+        if (! $booking || ! $user?->can('view', $booking)) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk melihat bukti pembayaran ini.');
         }
 
@@ -80,7 +80,7 @@ class BookingDocumentAccessController extends Controller
         $booking = $payment->booking;
         $user = Auth::user();
 
-        if (! $booking || ! $booking->isOwnedBy($user)) {
+        if (! $booking || ! $user?->can('view', $booking)) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk melihat kode pembayaran ini.');
         }
 
@@ -106,7 +106,7 @@ class BookingDocumentAccessController extends Controller
     {
         $user = Auth::user();
 
-        if (! $booking->isOwnedBy($user)) {
+        if (! $user?->can('view', $booking)) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk melihat proposal bisnis ini.');
         }
 
@@ -131,7 +131,7 @@ class BookingDocumentAccessController extends Controller
     public function viewBeritaAcaraSeleksi(Request $request, Booking $booking): BinaryFileResponse
     {
         $user = Auth::user();
-        abort_unless($user && ($user->isAdmin() || $booking->isOwnedBy($user)), 403, 'Akses ditolak.');
+        abort_unless($user?->can('view', $booking), 403, 'Akses ditolak.');
 
         if (! $booking->beauty_contest_berita_acara_path) {
             abort(404, 'Berita acara seleksi belum dilampirkan.');
@@ -154,15 +154,9 @@ class BookingDocumentAccessController extends Controller
     protected function authorizeDocumentAccess(BookingDocument $document): void
     {
         $user = Auth::user();
-        $booking = $document->booking;
 
-        if (! $user || ! $booking || ! $booking->isOwnedBy($user)) {
-            abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses dokumen ini.');
-        }
-
-        // Jika bukan admin (peminat / pemohon), batasi akses hanya ke dokumen publik/eksternal yang sah
-        if (! $user->isAdmin() && ! $document->isViewableByApplicant()) {
-            abort(403, 'Akses ditolak: Dokumen ini merupakan arsip internal kedinasan UPTD dan tidak dipublikasikan kepada pemohon.');
+        if (! $user || ! $user->can('view', $document)) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses dokumen ini, atau dokumen ini merupakan arsip internal UPTD.');
         }
     }
 

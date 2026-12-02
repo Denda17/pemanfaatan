@@ -506,8 +506,16 @@ class Booking extends Model
             return false;
         }
 
-        if ($user->isAdmin()) {
-            return true;
+        return $user->isAdmin() || $this->isApplicant($user);
+    }
+
+    /**
+     * Apakah pengguna adalah pemohon (pemilik) permohonan ini, tanpa memandang peran admin.
+     */
+    public function isApplicant(?User $user): bool
+    {
+        if (! $user) {
+            return false;
         }
 
         if ($this->user_id !== null) {
