@@ -226,7 +226,7 @@ class BookingController extends Controller
         $booking = $outcome['booking'];
 
         return redirect()->route('booking.status', $booking->kode_booking)
-            ->with('success', "Permohonan booking berhasil dikirim! Kode Booking Anda adalah {$booking->kode_booking}. Petugas UPTD Pengamanan dan Pemanfaatan Aset akan segera menghubungi nomor WhatsApp Anda.");
+            ->with('success', "Permohonan booking berhasil dikirim! Kode Booking Anda adalah {$booking->kode_booking}. Silakan lengkapi berkas persyaratan pada halaman status; petugas UPTD Pengamanan dan Pemanfaatan Aset akan memverifikasinya.");
     }
 
     /**
@@ -364,51 +364,8 @@ class BookingController extends Controller
         abort_unless($user?->can('view', $booking), 403, 'Anda tidak memiliki hak akses untuk melihat permohonan ini.');
 
         // Evaluasi tenggat dijalankan terjadwal (bmd:check-booking-deadlines), bukan lewat GET.
-        // 6 Tahapan Proses Permohonan Pemanfaatan BMD
-        $steps = [
-            [
-                'step' => 1,
-                'title' => 'Pengajuan Booking',
-                'desc' => 'Peminat mengisi formulir & nomor WhatsApp aktif via aplikasi',
-                'completed' => true,
-                'active' => ($booking->status === 'pending'),
-            ],
-            [
-                'step' => 2,
-                'title' => 'Follow-up UPTD via WA',
-                'desc' => 'Petugas UPTD menghubungi pemohon via WhatsApp untuk koordinasi awal',
-                'completed' => in_array($booking->status, ['contacted', 'document_review', 'beauty_contest', 'field_survey', 'approved', 'contract_signed']),
-                'active' => ($booking->status === 'contacted'),
-            ],
-            [
-                'step' => 3,
-                'title' => ($booking->status === 'beauty_contest' ? 'Seleksi Beauty Contest' : ($booking->is_beauty_contest_winner ? 'Pemenang Seleksi & Verifikasi' : 'Input & Verifikasi Berkas')),
-                'desc' => ($booking->status === 'beauty_contest' ? 'UPTD menyelenggarakan seleksi pemaparan rencana usaha bagi beberapa peminat lengkap' : ($booking->is_beauty_contest_winner ? 'Mitra terpilih melanjutkan ke penetapan berita acara negosiasi dan fasilitasi Kepgub' : 'Admin UPTD menginput & memverifikasi dokumen persyaratan (KTP/NIB, Proposal, dll)')),
-                'completed' => in_array($booking->status, ['document_review', 'beauty_contest', 'field_survey', 'approved', 'contract_signed']),
-                'active' => in_array($booking->status, ['document_review', 'beauty_contest']),
-            ],
-            [
-                'step' => 4,
-                'title' => 'Survey Lapangan & Penilaian',
-                'desc' => 'Peninjauan fisik lokasi aset dan penetapan besaran tarif sewa sesuai regulasi',
-                'completed' => in_array($booking->status, ['field_survey', 'approved', 'contract_signed']),
-                'active' => ($booking->status === 'field_survey'),
-            ],
-            [
-                'step' => 5,
-                'title' => 'Persetujuan Pengelola Barang',
-                'desc' => 'Penerbitan Surat Persetujuan Sekda / Keputusan Gubernur Jawa Barat',
-                'completed' => in_array($booking->status, ['approved', 'contract_signed']),
-                'active' => ($booking->status === 'approved'),
-            ],
-            [
-                'step' => 6,
-                'title' => 'Penandatanganan PKS & Sewa Aktif',
-                'desc' => 'Penyetoran PAD ke Kasda dan penandatanganan Perjanjian Kerjasama Sewa',
-                'completed' => ($booking->status === 'contract_signed'),
-                'active' => ($booking->status === 'contract_signed'),
-            ],
-        ];
+        // 6 tahapan proses permohonan pemanfaatan BMD (satu sumber kebenaran: model Booking)
+        $steps = $booking->timelineSteps();
 
         return view('pages.booking-status', compact('booking', 'steps'));
     }

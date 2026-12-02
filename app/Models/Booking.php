@@ -75,11 +75,11 @@ class Booking extends Model
      * @var array<string, array<int, string>>
      */
     public const ADMIN_STATUS_TRANSITIONS = [
-        'pending' => ['contacted', 'document_review', 'rejected', 'expired'],
-        'contacted' => ['document_review', 'rejected', 'expired'],
-        'document_review' => ['field_survey', 'approved', 'rejected', 'expired'],
+        'pending' => ['document_review', 'rejected', 'expired'],
+        'document_review' => ['field_survey', 'rejected', 'expired'],
         'beauty_contest' => ['rejected'],
-        'field_survey' => ['document_review', 'approved', 'rejected'],
+        'field_survey' => ['document_review', 'governor_approval', 'rejected'],
+        'governor_approval' => ['field_survey', 'approved', 'rejected'],
         'approved' => ['contract_signed', 'rejected'],
         'contract_signed' => [],
         'rejected' => [],
@@ -272,7 +272,7 @@ class Booking extends Model
 
         $others = $this->overlappingActiveBookings()->get();
 
-        if ($others->contains(fn (Booking $b) => $b->is_beauty_contest_winner || in_array($b->status, ['beauty_contest', 'field_survey', 'approved', 'contract_signed'], true))) {
+        if ($others->contains(fn (Booking $b) => $b->is_beauty_contest_winner || in_array($b->status, ['beauty_contest', 'field_survey', 'governor_approval', 'approved', 'contract_signed'], true))) {
             return 'Pemohon lain pada objek ini sudah masuk tahap seleksi/persetujuan, sehingga permohonan ini tidak dapat dipulihkan.';
         }
 
@@ -448,11 +448,12 @@ class Booking extends Model
     {
         return match ($this->status) {
             'pending' => 'Menunggu Tindak Lanjut',
-            'contacted' => 'Sudah Dihubungi via WA',
+            'contacted' => 'Dihubungi via WA (arsip)',
             'document_review' => 'Verifikasi Berkas',
             'beauty_contest' => 'Tahap Beauty Contest',
-            'field_survey' => 'Peninjauan Lapangan',
-            'approved' => 'Disetujui',
+            'field_survey' => 'Survei & Penilaian',
+            'governor_approval' => 'Proses Persetujuan Gubernur',
+            'approved' => 'Disetujui Gubernur',
             'contract_signed' => 'PKS Terbit (Selesai)',
             'rejected' => 'Ditolak / Batal',
             'expired' => 'Gugur / Kedaluwarsa',
@@ -469,6 +470,7 @@ class Booking extends Model
             'document_review' => 'primary',
             'beauty_contest' => 'purple',
             'field_survey' => 'indigo',
+            'governor_approval' => 'info',
             'approved' => 'success',
             'contract_signed' => 'success',
             'rejected' => 'danger',
@@ -747,26 +749,170 @@ class Booking extends Model
 
     /**
      * Dapatkan langkah progres linimasa aktif (1 sampai 6).
+     *
+     * 1 Pengajuan, 2 Input & Verifikasi Berkas, 3 Survei & Penilaian, 4 Persetujuan Gubernur,
+     * 5 Pembayaran Uang Sewa (tahap turunan setelah Keputusan Gubernur terbit), 6 Penandatanganan PKS.
      */
     public function getStatusStepAttribute(): int
     {
-        if ($this->status === 'contract_signed') {
-            return 6;
-        }
-        if ($this->status === 'approved') {
-            return 5;
-        }
-        if ($this->status === 'field_survey') {
-            return 4;
-        }
-        if (in_array($this->status, ['document_review', 'beauty_contest'], true)) {
-            return 3;
-        }
-        if ($this->status === 'contacted') {
-            return 2;
+        return match ($this->status) {
+            'contract_signed' => 6,
+            'approved' => $this->isFirstPaymentSettled() ? 6 : 5,
+            'governor_approval' => 4,
+            'field_survey' => 3,
+            'document_review', 'beauty_contest' => 2,
+            default => 1,
+        };
+    }
+
+    /**
+     * Langkah linimasa portal pemohon (satu sumber kebenaran untuk halaman status dan daftar pengajuan).
+     *
+     * @return array<int, array{step: int, title: string, desc: string, completed: bool, active: bool, note: ?string}>
+     */
+    public function timelineSteps(): array
+    {
+        $negative = in_array($this->status, ['rejected', 'expired', 'cancelled'], true);
+        $current = $this->status_step;
+        $signed = $this->status === 'contract_signed';
+        $kepgubDate = $this->kepgubDate();
+        $deadline = $this->signingDeadline();
+        $deadlineText = $deadline ? $deadline->locale('id')->translatedFormat('j F Y') : null;
+
+        $definitions = [
+            1 => [
+                'title' => 'Pengajuan Booking',
+                'desc' => 'Peminat mengisi formulir pengajuan minat sewa melalui aplikasi',
+                'note' => null,
+            ],
+            2 => [
+                'title' => $this->status === 'beauty_contest' ? 'Seleksi Beauty Contest' : ($this->is_beauty_contest_winner ? 'Pemenang Seleksi & Verifikasi' : 'Input & Verifikasi Berkas'),
+                'desc' => $this->status === 'beauty_contest'
+                    ? 'UPTD menyelenggarakan seleksi pemaparan rencana usaha bagi beberapa peminat lengkap'
+                    : ($this->is_beauty_contest_winner
+                        ? 'Mitra terpilih melanjutkan ke penetapan berita acara negosiasi dan fasilitasi Kepgub'
+                        : 'Admin UPTD menginput & memverifikasi dokumen persyaratan (KTP/NIB, Proposal, dll)'),
+                'note' => null,
+            ],
+            3 => [
+                'title' => 'Survey Lapangan & Penilaian',
+                'desc' => 'Peninjauan fisik lokasi aset dan penetapan besaran tarif sewa sesuai regulasi',
+                'note' => null,
+            ],
+            4 => [
+                'title' => 'Persetujuan Gubernur',
+                'desc' => 'UPTD memproses fasilitasi Keputusan Gubernur melalui Biro Hukum & HAM Setda Provinsi Jawa Barat',
+                'note' => $kepgubDate ? 'Keputusan Gubernur ditandatangani '.$kepgubDate->locale('id')->translatedFormat('j F Y') : null,
+            ],
+            5 => [
+                'title' => 'Pembayaran Uang Sewa',
+                'desc' => 'Penyetoran uang sewa ke Kas Umum Daerah dan penyerahan bukti setor, sebelum penandatanganan PKS',
+                'note' => $deadlineText && ! $signed ? 'Lunasi dan tandatangani PKS sebelum '.$deadlineText : null,
+            ],
+            6 => [
+                'title' => 'Penandatanganan PKS & Sewa Aktif',
+                'desc' => 'Penandatanganan Perjanjian Kerjasama Sewa setelah uang sewa dinyatakan lunas',
+                'note' => $this->isSigningDeadlineLapsed() ? 'Batas 3 bulan sejak Keputusan Gubernur terlampaui; hubungi petugas UPTD.' : null,
+            ],
+        ];
+
+        $steps = [];
+        foreach ($definitions as $number => $definition) {
+            $steps[] = $definition + [
+                'step' => $number,
+                'completed' => $number === 1 || (! $negative && ($signed || $number < $current)),
+                'active' => ! $negative && $number === $current,
+            ];
         }
 
-        return 1;
+        return $steps;
+    }
+
+    /**
+     * Dokumen Keputusan Gubernur (hasil tahap Persetujuan Gubernur).
+     */
+    public function kepgubDocument(): ?BookingDocument
+    {
+        return $this->documents()
+            ->whereHas('requirement', fn (Builder $q) => $q->where('kode', 'REQ_KEPUTUSAN_GUBERNUR'))
+            ->first();
+    }
+
+    /**
+     * Tanggal penandatanganan Keputusan Gubernur, diinput petugas (bukan tanggal unggah).
+     */
+    public function kepgubDate(): ?Carbon
+    {
+        return $this->kepgubDocument()?->tanggal_dokumen;
+    }
+
+    /**
+     * Batas penandatanganan PKS: 3 bulan sejak persetujuan terbit (Permendagri 19/2016 jo. 7/2024, Pasal 129 ayat 5).
+     */
+    public function signingDeadline(): ?Carbon
+    {
+        return $this->kepgubDate()?->copy()->addMonthsNoOverflow(3)->endOfDay();
+    }
+
+    public function isSigningDeadlineLapsed(): bool
+    {
+        $deadline = $this->signingDeadline();
+
+        return $deadline !== null && $this->status !== 'contract_signed' && now()->gt($deadline);
+    }
+
+    /**
+     * Pembayaran pertama sudah dinyatakan lunas: setoran Termin 1 untuk skema bertahap,
+     * atau bukti setor terverifikasi untuk skema sekaligus.
+     */
+    public function isFirstPaymentSettled(): bool
+    {
+        if ($this->skema_pembayaran === 'bertahap') {
+            return $this->payments()->where('termin_ke', 1)->where('status_pembayaran', 'lunas')->exists();
+        }
+
+        return $this->documents()
+            ->where('status_verifikasi', 'verified')
+            ->whereHas('requirement', fn (Builder $q) => $q->where('kode', 'REQ_BUKTI_BAYAR'))
+            ->exists();
+    }
+
+    /**
+     * Alasan perpindahan ke status tujuan diblokir oleh syarat dokumen/pembayaran, atau null bila boleh.
+     * Satu tempat untuk seluruh jalur ubah status petugas (form edit dan aksi Ubah Status).
+     */
+    public function transitionBlockReason(string $newStatus): ?string
+    {
+        $current = $this->getOriginal('status') ?? $this->status;
+
+        if ($newStatus === 'approved' && $current !== 'approved') {
+            $kepgub = $this->kepgubDocument();
+
+            if (! $kepgub || $kepgub->status_verifikasi !== 'verified' || blank($kepgub->nomor_dokumen) || ! $kepgub->tanggal_dokumen) {
+                return 'Status "Disetujui Gubernur" hanya dapat dipilih setelah dokumen Keputusan Gubernur diunggah, terverifikasi, dan nomor serta tanggal penandatanganannya terisi.';
+            }
+        }
+
+        if ($newStatus === 'contract_signed' && $current !== 'contract_signed') {
+            $pksVerified = $this->documents()
+                ->where('status_verifikasi', 'verified')
+                ->whereHas('requirement', fn (Builder $q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))
+                ->exists();
+
+            if (! $pksVerified) {
+                return 'Status "PKS Ditandatangani & Sewa Aktif" hanya dapat dipilih apabila dokumen Perjanjian Sewa (PKS) telah diunggah dan berstatus Terverifikasi.';
+            }
+
+            if (! $this->isFirstPaymentSettled()) {
+                return 'Uang sewa belum dinyatakan lunas. Pembayaran harus dilunasi dan bukti setor diverifikasi sebelum PKS ditandatangani.';
+            }
+
+            if ($this->isSigningDeadlineLapsed()) {
+                return 'Batas 3 bulan penandatanganan PKS sejak Keputusan Gubernur telah terlampaui. Perjanjian sewa batal demi hukum (Pasal 129 ayat 6); periksa tanggal Keputusan Gubernur atau ajukan persetujuan baru.';
+            }
+        }
+
+        return null;
     }
 
     /**

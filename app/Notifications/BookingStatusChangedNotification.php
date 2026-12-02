@@ -39,14 +39,24 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
         return $message->action('Lihat Status Permohonan', route('booking.status', $booking->kode_booking));
     }
 
+    private function approvedExplanation(): string
+    {
+        $deadline = $this->booking->signingDeadline();
+        $text = 'Keputusan Gubernur telah terbit. Lunasi uang sewa dan bukti setor akan diverifikasi petugas sebelum PKS ditandatangani.';
+
+        return $deadline
+            ? $text.' Batas penandatanganan PKS: '.$deadline->locale('id')->translatedFormat('j F Y').'.'
+            : $text;
+    }
+
     private function explanation(): string
     {
         return match ($this->booking->status) {
-            'contacted' => 'Petugas telah menghubungi Anda melalui WhatsApp. Silakan lengkapi dokumen persyaratan.',
             'document_review' => 'Dokumen Anda sedang diverifikasi oleh petugas. Periksa apakah ada berkas yang perlu direvisi.',
             'beauty_contest' => 'Permohonan Anda masuk tahap seleksi (beauty contest). Pantau jadwal dan informasi lokasi pada halaman status.',
             'field_survey' => 'Petugas akan melakukan peninjauan lapangan. Pantau informasi lanjutan pada halaman status.',
-            'approved' => 'Permohonan Anda disetujui. Tahap berikutnya adalah penandatanganan PKS.',
+            'governor_approval' => 'Permohonan Anda memasuki tahap Persetujuan Gubernur. UPTD memproses Keputusan Gubernur; pantau halaman status.',
+            'approved' => $this->approvedExplanation(),
             'contract_signed' => 'PKS telah terbit. Silakan periksa kewajiban pembayaran pada halaman status.',
             'rejected' => 'Mohon maaf, permohonan Anda tidak dapat dilanjutkan.',
             'expired' => 'Permohonan gugur karena melewati batas waktu atau persyaratan belum lengkap.',

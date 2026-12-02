@@ -89,10 +89,10 @@ class RejectionReasonAndRoleGuardTest extends TestCase
 
         Livewire::actingAs($this->admin())
             ->test(ListBookings::class)
-            ->callTableAction('update_status', $booking, ['status' => 'contacted'])
+            ->callTableAction('update_status', $booking, ['status' => 'document_review'])
             ->assertHasNoTableActionErrors();
 
-        $this->assertSame('contacted', $booking->fresh()->status);
+        $this->assertSame('document_review', $booking->fresh()->status);
     }
 
     public function test_role_is_not_mass_assignable(): void

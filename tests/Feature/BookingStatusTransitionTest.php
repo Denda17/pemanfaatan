@@ -44,7 +44,7 @@ class BookingStatusTransitionTest extends TestCase
     {
         $options = BookingResource::statusOptionsFor($this->makeBooking('pending'));
 
-        $this->assertSame(['pending', 'contacted', 'document_review', 'rejected', 'expired'], array_keys($options));
+        $this->assertSame(['pending', 'document_review', 'rejected', 'expired'], array_keys($options));
         $this->assertArrayNotHasKey('approved', $options);
         $this->assertArrayNotHasKey('contract_signed', $options);
     }
@@ -66,7 +66,7 @@ class BookingStatusTransitionTest extends TestCase
     {
         $booking = $this->makeBooking('pending');
 
-        foreach (['document_review', 'field_survey', 'approved'] as $next) {
+        foreach (['document_review', 'field_survey', 'governor_approval'] as $next) {
             Livewire::actingAs($this->admin())
                 ->test(EditBooking::class, ['record' => $booking->id])
                 ->fillForm(['status' => $next])

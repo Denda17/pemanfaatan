@@ -333,7 +333,7 @@
                     </div>
                     <h3 class="font-extrabold text-base text-gray-900 mb-2">Pilih Aset & Ajukan Minat</h3>
                     <p class="text-xs text-gray-500 leading-relaxed">
-                        Pilih objek BMD di marketplace, cantumkan durasi rencana sewa serta nomor WhatsApp aktif Anda sebagai pemohon.
+                        Pilih objek BMD di marketplace, cantumkan durasi rencana sewa, skema pembayaran, dan rencana peruntukan sebagai pemohon.
                     </p>
                 </div>
                 <div class="mt-6 pt-4 border-t border-gray-100 text-[11px] text-gray-400 font-semibold">
@@ -348,15 +348,15 @@
                         <span class="w-12 h-12 rounded-2xl bg-teal-600 text-white font-black text-base flex items-center justify-center shadow-md shadow-teal-600/20">
                             02
                         </span>
-                        <span class="text-[11px] font-extrabold text-teal-700 bg-teal-50 px-3 py-1 rounded-full">Respon Cepat</span>
+                        <span class="text-[11px] font-extrabold text-teal-700 bg-teal-50 px-3 py-1 rounded-full">Verifikasi Legal</span>
                     </div>
-                    <h3 class="font-extrabold text-base text-gray-900 mb-2">Koordinasi Langsung Petugas WA</h3>
+                    <h3 class="font-extrabold text-base text-gray-900 mb-2">Input & Verifikasi Berkas</h3>
                     <p class="text-xs text-gray-500 leading-relaxed">
-                        Petugas UPTD menghubungi WhatsApp Anda untuk klarifikasi kesesuaian peruntukan ruang dan menjadwalkan survei lapangan bersama.
+                        Setelah pengajuan, berkas persyaratan sewa (identitas KTP/NIB, NPWP, proposal usaha, surat pernyataan) diinput dan diverifikasi petugas UPTD.
                     </p>
                 </div>
                 <div class="mt-6 pt-4 border-t border-gray-100 text-[11px] text-teal-700 font-semibold">
-                    &bull; Komunikasi transparan & resmi
+                    &bull; Ditelaah tim teknis BPKAD
                 </div>
             </div>
 
@@ -367,15 +367,15 @@
                         <span class="w-12 h-12 rounded-2xl bg-blue-600 text-white font-black text-base flex items-center justify-center shadow-md shadow-blue-600/20">
                             03
                         </span>
-                        <span class="text-[11px] font-extrabold text-blue-700 bg-blue-50 px-3 py-1 rounded-full">Verifikasi Legal</span>
+                        <span class="text-[11px] font-extrabold text-blue-700 bg-blue-50 px-3 py-1 rounded-full">Persetujuan</span>
                     </div>
-                    <h3 class="font-extrabold text-base text-gray-900 mb-2">Input Berkas Persyaratan</h3>
+                    <h3 class="font-extrabold text-base text-gray-900 mb-2">Survei, Penilaian & Persetujuan Gubernur</h3>
                     <p class="text-xs text-gray-500 leading-relaxed">
-                        Admin UPTD menginput dan menelaah 8 berkas persyaratan sewa (identitas KTP/NIB, NPWP, proposal usaha, surat pernyataan kesanggupan).
+                        Peninjauan lokasi dan penetapan tarif sewa, dilanjutkan proses Keputusan Gubernur melalui Biro Hukum & HAM Setda Provinsi Jawa Barat.
                     </p>
                 </div>
                 <div class="mt-6 pt-4 border-t border-gray-100 text-[11px] text-gray-400 font-semibold">
-                    &bull; Ditelaah tim teknis BPKAD
+                    &bull; Sesuai Permendagri No. 7 Tahun 2024
                 </div>
             </div>
 
@@ -388,9 +388,9 @@
                         </span>
                         <span class="text-[11px] font-extrabold text-amber-800 bg-amber-50 px-3 py-1 rounded-full">PKS Sah</span>
                     </div>
-                    <h3 class="font-extrabold text-base text-gray-900 mb-2">Persetujuan & Terbit Kontrak</h3>
+                    <h3 class="font-extrabold text-base text-gray-900 mb-2">Pembayaran & Terbit Kontrak</h3>
                     <p class="text-xs text-gray-500 leading-relaxed">
-                        Penerbitan Surat Persetujuan Sewa Gubernur/Sekda, pembayaran retribusi ke Kas Daerah (PAD), dan penandatanganan Perjanjian Kerjasama (PKS).
+                        Setelah Keputusan Gubernur terbit, uang sewa disetor ke Kas Umum Daerah, lalu Perjanjian Kerjasama (PKS) ditandatangani.
                     </p>
                 </div>
                 <div class="mt-6 pt-4 border-t border-gray-100 text-[11px] text-amber-700 font-semibold">

@@ -4,12 +4,10 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Resources\BookingResource;
 use App\Models\Booking;
-use Filament\Notifications\Notification;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
 
 class LatestBookingsWidget extends BaseWidget
 {
@@ -73,21 +71,21 @@ class LatestBookingsWidget extends BaseWidget
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
-                        'contacted' => 'info',
                         'document_review' => 'primary',
                         'beauty_contest' => 'purple',
                         'field_survey' => 'indigo',
+                        'governor_approval' => 'info',
                         'approved', 'contract_signed' => 'success',
                         'rejected', 'expired' => 'danger',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Baru Masuk',
-                        'contacted' => 'Dihubungi',
                         'document_review' => 'Verif Berkas',
                         'beauty_contest' => 'Beauty Contest',
                         'field_survey' => 'Survei',
-                        'approved' => 'Disetujui',
+                        'governor_approval' => 'Persetujuan Gubernur',
+                        'approved' => 'Disetujui Gubernur',
                         'contract_signed' => 'PKS Aktif',
                         'rejected' => 'Ditolak',
                         'expired' => 'Gugur',
@@ -104,7 +102,7 @@ class LatestBookingsWidget extends BaseWidget
                             return 'Sahkan Bukti Setor';
                         }
                         if ($record->status === 'pending') {
-                            return 'Follow-up WA';
+                            return 'Verifikasi Berkas Baru';
                         }
                         if ($record->status === 'beauty_contest') {
                             return $record->isBeautyContestScheduled() ? 'Tetapkan Pemenang' : 'Jadwalkan Seleksi';
@@ -118,35 +116,13 @@ class LatestBookingsWidget extends BaseWidget
                     ->badge()
                     ->color(fn (string $state): string => match (true) {
                         str_starts_with($state, 'Upload Kode') => 'info',
-                        str_starts_with($state, 'Sahkan') || str_starts_with($state, 'Follow-up') || str_starts_with($state, 'Verifikasi') => 'warning',
+                        str_starts_with($state, 'Sahkan') || str_starts_with($state, 'Verifikasi') => 'warning',
                         str_contains($state, 'Seleksi') || str_contains($state, 'Pemenang') => 'purple',
                         default => 'gray',
                     }),
             ])
             ->recordUrl(fn (Booking $record): string => route('filament.admin.resources.bookings.edit', ['record' => $record]))
             ->actions([
-                Tables\Actions\Action::make('chat_wa')
-                    ->label('WA')
-                    ->tooltip('Hubungi via WhatsApp')
-                    ->icon('heroicon-o-chat-bubble-left-ellipsis')
-                    ->color('success')
-                    ->iconButton()
-                    ->url(fn (Booking $record): string => $record->whatsapp_url, true)
-                    ->action(function (Booking $record): void {
-                        if ($record->status === 'pending') {
-                            $record->update([
-                                'status' => 'contacted',
-                                'tanggal_dihubungi' => now(),
-                                'petugas_uptd_id' => Auth::id(),
-                            ]);
-                            Notification::make()
-                                ->title('Status Diperbarui')
-                                ->body("Status booking {$record->kode_booking} beralih ke 'Sudah Dihubungi'.")
-                                ->success()
-                                ->send();
-                        }
-                    }),
-
                 Tables\Actions\Action::make('detail')
                     ->label('Proses')
                     ->icon('heroicon-m-arrow-right')

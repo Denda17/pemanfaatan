@@ -31,10 +31,10 @@ class EditBooking extends EditRecord
             $this->halt();
         }
 
-        if ($newStatus === 'contract_signed' && $record->status !== 'contract_signed' && ! BookingResource::canSignContract($record)) {
+        if ($newStatus && ($blockReason = $record->transitionBlockReason($newStatus))) {
             Notification::make()
-                ->title('Dokumen PKS Belum Terverifikasi')
-                ->body('Status "PKS Ditandatangani & Sewa Aktif" hanya dapat dipilih apabila dokumen Perjanjian Sewa (PKS) telah diunggah dan berstatus Terverifikasi.')
+                ->title('Syarat Perpindahan Status Belum Terpenuhi')
+                ->body($blockReason)
                 ->danger()
                 ->send();
 
@@ -52,22 +52,6 @@ class EditBooking extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\Action::make('hubungi_wa')
-                ->label('Hubungi WA')
-                ->icon('heroicon-o-chat-bubble-left-ellipsis')
-                ->color('success')
-                ->url(fn (Booking $record): string => $record->whatsapp_url, true)
-                ->action(function (Booking $record): void {
-                    if ($record->status === 'pending') {
-                        $record->update([
-                            'status' => 'contacted',
-                            'tanggal_dihubungi' => now(),
-                            'petugas_uptd_id' => Auth::id(),
-                        ]);
-                        $this->refreshFormData(['status', 'tanggal_dihubungi', 'petugas_uptd_id']);
-                    }
-                }),
-
             Actions\Action::make('jadwalkan_bc')
                 ->label('Jadwalkan Seleksi')
                 ->icon('heroicon-o-calendar-days')

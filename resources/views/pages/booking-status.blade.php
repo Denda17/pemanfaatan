@@ -34,9 +34,9 @@
                 @php
                     $badgeColors = [
                         'pending' => 'bg-amber-50 text-amber-800 border-amber-300',
-                        'contacted' => 'bg-blue-50 text-blue-800 border-blue-300',
                         'document_review' => 'bg-indigo-50 text-indigo-800 border-indigo-300',
                         'field_survey' => 'bg-purple-50 text-purple-800 border-purple-300',
+                        'governor_approval' => 'bg-sky-50 text-sky-800 border-sky-300',
                         'approved' => 'bg-emerald-50 text-emerald-800 border-emerald-300',
                         'contract_signed' => 'bg-teal-50 text-teal-800 border-teal-300',
                         'rejected' => 'bg-rose-50 text-rose-800 border-rose-300',
@@ -559,6 +559,11 @@
                             <span class="block text-[10px] text-gray-400 font-medium leading-tight mt-1 max-w-[125px] mx-auto">
                                 {{ $st['desc'] }}
                             </span>
+                            @if(! empty($st['note']))
+                                <span class="block text-[10px] font-bold leading-tight mt-1.5 max-w-[135px] mx-auto text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-1.5 py-1">
+                                    {{ $st['note'] }}
+                                </span>
+                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -640,7 +645,6 @@
                             'REQ_PROPOSAL' => '4.e',
                             'REQ_SURVEY_LAPANGAN' => '5',
                             'REQ_PENILAIAN_TARIF' => '6',
-                            'REQ_PERSETUJUAN_SEKDA' => '7',
                             'REQ_DRAFT_PKS' => '8',
                             'REQ_BUKTI_BAYAR' => '9',
                             'REQ_LAPORAN_PENILAIAN' => '1',

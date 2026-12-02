@@ -10,6 +10,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 class DocumentsRelationManager extends RelationManager
@@ -19,6 +20,12 @@ class DocumentsRelationManager extends RelationManager
     protected static ?string $title = 'Kelengkapan Dokumen Administrasi & Sewa';
 
     protected static ?string $modelLabel = 'Dokumen Persyaratan';
+
+    private function isKepgubRequirement(mixed $requirementId): bool
+    {
+        return filled($requirementId)
+            && BookingRequirement::whereKey($requirementId)->where('kode', 'REQ_KEPUTUSAN_GUBERNUR')->exists();
+    }
 
     public function form(Form $form): Form
     {
@@ -51,6 +58,12 @@ class DocumentsRelationManager extends RelationManager
                     ->searchable()
                     ->required()
                     ->live()
+                    ->afterStateUpdated(function ($state, Forms\Set $set): void {
+                        // Tanggal Keputusan Gubernur adalah tanggal penandatanganan, bukan tanggal unggah.
+                        if ($this->isKepgubRequirement($state)) {
+                            $set('tanggal_dokumen', null);
+                        }
+                    })
                     ->helperText(function (Forms\Get $get) {
                         $reqId = $get('booking_requirement_id');
                         if (! $reqId) {
@@ -64,6 +77,10 @@ class DocumentsRelationManager extends RelationManager
 
                         if ($req->kode === 'REQ_BUKTI_BAYAR') {
                             return 'Perhatian: Berkas Bukti Bayar secara SOP diunggah langsung oleh Mitra Penyewa melalui portal status permohonan. Admin dapat menginput jika mitra menyerahkan bukti setor fisik/offline.';
+                        }
+
+                        if ($req->kode === 'REQ_KEPUTUSAN_GUBERNUR') {
+                            return 'Hasil tahap Persetujuan Gubernur. Isi nomor dan TANGGAL PENANDATANGANAN sesuai Keputusan Gubernur (bukan tanggal diterima UPTD): tanggal ini memulai batas 3 bulan penandatanganan PKS.';
                         }
 
                         if ($req->kode === 'REQ_ADDENDUM_PKS') {
@@ -81,14 +98,35 @@ class DocumentsRelationManager extends RelationManager
                 Forms\Components\TextInput::make('nomor_dokumen')
                     ->label('Nomor Dokumen / Surat')
                     ->placeholder('Contoh: 015/PKS/BPKAD/2026, 032/Kepgub/2026, atau No. STS Kasda')
+                    ->required(fn (Forms\Get $get): bool => $this->isKepgubRequirement($get('booking_requirement_id')))
                     ->maxLength(255),
 
                 Forms\Components\DatePicker::make('tanggal_dokumen')
-                    ->label('Tanggal Dokumen')
-                    ->default(now()),
+                    ->label(fn (Forms\Get $get): string => $this->isKepgubRequirement($get('booking_requirement_id')) ? 'Tanggal Penandatanganan Keputusan Gubernur' : 'Tanggal Dokumen')
+                    ->default(now())
+                    ->required(fn (Forms\Get $get): bool => $this->isKepgubRequirement($get('booking_requirement_id')))
+                    ->rules([
+                        fn (Forms\Get $get): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                            if (blank($value) || ! $this->isKepgubRequirement($get('booking_requirement_id'))) {
+                                return;
+                            }
+
+                            $date = Carbon::parse($value)->startOfDay();
+
+                            if ($date->isFuture()) {
+                                $fail('Tanggal penandatanganan Keputusan Gubernur tidak boleh di masa depan.');
+                            }
+
+                            $bookedAt = $this->getOwnerRecord()->tanggal_booking;
+                            if ($bookedAt && $date->lt($bookedAt->copy()->startOfDay())) {
+                                $fail('Tanggal Keputusan Gubernur tidak boleh sebelum tanggal pengajuan booking ('.$bookedAt->format('d/m/Y').').');
+                            }
+                        },
+                    ]),
 
                 Forms\Components\FileUpload::make('file_path')
                     ->label('Upload File Dokumen (PDF / Scan)')
+                    ->required(fn (Forms\Get $get): bool => $this->isKepgubRequirement($get('booking_requirement_id')))
                     ->disk('local')
                     ->directory('booking-documents')
                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
@@ -150,6 +188,22 @@ class DocumentsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('tanggal_dokumen')
                     ->label('Tgl Dokumen')
                     ->date('d M Y')
+                    ->description(function ($record): ?string {
+                        if ($record->requirement?->kode !== 'REQ_KEPUTUSAN_GUBERNUR' || ! $record->tanggal_dokumen) {
+                            return null;
+                        }
+
+                        $lines = [];
+                        $lateDays = (int) $record->tanggal_dokumen->copy()->startOfDay()->diffInDays($record->created_at->copy()->startOfDay());
+                        if ($lateDays >= 1) {
+                            $lines[] = "Diterima {$lateDays} hari setelah ditandatangani";
+                        }
+
+                        $deadline = $record->tanggal_dokumen->copy()->addMonthsNoOverflow(3);
+                        $lines[] = 'Batas PKS: '.$deadline->format('d M Y').($deadline->endOfDay()->isPast() ? ' (LEWAT)' : '');
+
+                        return implode(' • ', $lines);
+                    })
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('status_verifikasi')

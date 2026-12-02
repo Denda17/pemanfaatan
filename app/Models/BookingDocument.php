@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -30,6 +31,41 @@ class BookingDocument extends Model implements HasMedia
         'tanggal_dokumen' => 'date',
         'file_size' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        // Tanggal Keputusan Gubernur memulai batas 3 bulan penandatanganan PKS: setiap pencatatan/perubahan dijejak.
+        static::created(function (BookingDocument $document): void {
+            $document->recordKepgubAudit(null, null);
+        });
+
+        static::updated(function (BookingDocument $document): void {
+            if ($document->wasChanged(['tanggal_dokumen', 'nomor_dokumen'])) {
+                $document->recordKepgubAudit(
+                    $document->getOriginal('nomor_dokumen'),
+                    $document->getOriginal('tanggal_dokumen'),
+                );
+            }
+        });
+    }
+
+    private function recordKepgubAudit(?string $oldNumber, mixed $oldDate): void
+    {
+        $booking = $this->booking;
+
+        if (! $booking || $this->requirement?->kode !== 'REQ_KEPUTUSAN_GUBERNUR') {
+            return;
+        }
+
+        $format = fn (mixed $date): string => $date ? Carbon::parse($date)->format('d/m/Y') : '-';
+        $new = "No. {$this->nomor_dokumen}, tanggal {$format($this->tanggal_dokumen)}";
+
+        $booking->statusChangeReason = $oldNumber === null && $oldDate === null
+            ? "Keputusan Gubernur dicatat: {$new}"
+            : "Data Keputusan Gubernur diubah dari No. {$oldNumber}, tanggal {$format($oldDate)} menjadi {$new}";
+
+        $booking->recordStatusHistory($booking->status, $booking->status);
+    }
 
     public function booking(): BelongsTo
     {

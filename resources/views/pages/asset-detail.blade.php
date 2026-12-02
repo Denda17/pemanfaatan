@@ -665,7 +665,7 @@
                         </div>
                         <div>
                             <h2 class="text-sm font-extrabold text-gray-900">Formulir Booking Minat Sewa</h2>
-                            <p class="text-xs text-gray-500 font-medium">Ajukan minat & petugas UPTD akan membalas via WA</p>
+                            <p class="text-xs text-gray-500 font-medium">Ajukan minat, lalu lengkapi dan pantau verifikasi berkas di portal</p>
                         </div>
                     </div>
 
@@ -831,7 +831,7 @@
                                     </div>
                                     <input type="tel" name="nomor_whatsapp" value="{{ old('nomor_whatsapp', Auth::user()?->phone) }}" required placeholder="081234567890" class="w-full pl-11 pr-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
                                 </div>
-                                <p class="text-[10px] text-gray-500 mt-1 font-medium">Petugas UPTD akan menghubungi nomor WA ini untuk follow-up berkas.</p>
+                                <p class="text-[10px] text-gray-500 mt-1 font-medium">Nomor WA aktif digunakan sebagai kontak pemohon.</p>
                                 @error('nomor_whatsapp')
                                     <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
                                 @enderror

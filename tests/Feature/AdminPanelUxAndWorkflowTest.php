@@ -100,7 +100,7 @@ class AdminPanelUxAndWorkflowTest extends TestCase
         $booking->refresh();
         $this->assertSame('approved', $booking->status);
 
-        // 2. Setelah dokumen REQ_PERJANJIAN_SEWA terverifikasi -> diizinkan & aset otomatis 'tersewa'
+        // 2. PKS terverifikasi tetapi uang sewa belum lunas -> tetap diblokir
         $reqPks = BookingRequirement::where('kode', 'REQ_PERJANJIAN_SEWA')->firstOrFail();
         BookingDocument::create([
             'booking_id' => $booking->id,
@@ -109,6 +109,26 @@ class AdminPanelUxAndWorkflowTest extends TestCase
             'tanggal_dokumen' => now(),
             'file_path' => 'booking-documents/pks_test.pdf',
             'file_name' => 'pks_test.pdf',
+            'file_size' => 1024,
+            'status_verifikasi' => 'verified',
+            'admin_id' => $admin->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(EditBooking::class, ['record' => $booking->id])
+            ->fillForm(['status' => 'contract_signed'])
+            ->call('save');
+
+        $this->assertSame('approved', $booking->fresh()->status);
+
+        // 3. Setelah bukti setor terverifikasi (skema sekaligus) -> diizinkan & aset otomatis 'tersewa'
+        BookingDocument::create([
+            'booking_id' => $booking->id,
+            'booking_requirement_id' => BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->firstOrFail()->id,
+            'nomor_dokumen' => 'STS/001',
+            'tanggal_dokumen' => now(),
+            'file_path' => 'booking-documents/bukti.pdf',
+            'file_name' => 'bukti.pdf',
             'file_size' => 1024,
             'status_verifikasi' => 'verified',
             'admin_id' => $admin->id,

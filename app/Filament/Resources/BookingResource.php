@@ -94,11 +94,12 @@ class BookingResource extends Resource
     {
         return [
             'pending' => 'Menunggu Tindak Lanjut (Baru Masuk)',
-            'contacted' => 'Sudah Dihubungi via WhatsApp',
-            'document_review' => 'Pengumpulan & Verifikasi Berkas',
+            'contacted' => 'Dihubungi via WhatsApp (arsip)',
+            'document_review' => 'Input & Verifikasi Berkas',
             'beauty_contest' => 'Tahap Beauty Contest (Seleksi Terbuka)',
-            'field_survey' => 'Peninjauan / Survey Lapangan',
-            'approved' => 'Disetujui Pengelola Barang',
+            'field_survey' => 'Survey Lapangan & Penilaian',
+            'governor_approval' => 'Proses Persetujuan Gubernur',
+            'approved' => 'Disetujui Gubernur (Keputusan Gubernur Terbit)',
             'contract_signed' => 'PKS Ditandatangani & Sewa Aktif',
             'rejected' => 'Dibatalkan / Tidak Memenuhi Syarat',
             'expired' => 'Gugur / Melewati Batas Waktu 5 Hari Kerja',
@@ -122,14 +123,6 @@ class BookingResource extends Resource
         $permitted = array_merge([$current], $record->allowedAdminStatusTargets());
 
         return array_intersect_key($all, array_flip($permitted));
-    }
-
-    public static function canSignContract(Booking $booking): bool
-    {
-        return $booking->documents()
-            ->where('status_verifikasi', 'verified')
-            ->whereHas('requirement', fn (Builder $q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))
-            ->exists();
     }
 
     public static function form(Form $form): Form
@@ -316,7 +309,7 @@ class BookingResource extends Resource
                                             ->required()
                                             ->live()
                                             ->default('pending')
-                                            ->helperText('Status "PKS Ditandatangani" mewajibkan dokumen PKS sudah terverifikasi.'),
+                                            ->helperText('"Disetujui Gubernur" mewajibkan Keputusan Gubernur terverifikasi (nomor & tanggal terisi). "PKS Ditandatangani" mewajibkan PKS terverifikasi dan uang sewa lunas.'),
 
                                         Forms\Components\Select::make('petugas_uptd_id')
                                             ->label('Petugas Verifikator UPTD')
@@ -341,10 +334,6 @@ class BookingResource extends Resource
                                             ->label('Waktu Booking Masuk')
                                             ->disabled()
                                             ->dehydrated(false),
-
-                                        Forms\Components\DateTimePicker::make('tanggal_dihubungi')
-                                            ->label('Waktu Dihubungi Petugas')
-                                            ->nullable(),
                                     ]),
                             ]),
                     ]),
@@ -411,10 +400,10 @@ class BookingResource extends Resource
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
-                        'contacted' => 'info',
                         'document_review' => 'primary',
                         'beauty_contest' => 'purple',
                         'field_survey' => 'indigo',
+                        'governor_approval' => 'info',
                         'approved' => 'success',
                         'contract_signed' => 'success',
                         'rejected' => 'danger',
@@ -423,11 +412,11 @@ class BookingResource extends Resource
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pending',
-                        'contacted' => 'Dihubungi',
                         'document_review' => 'Verif Berkas',
                         'beauty_contest' => 'Beauty Contest',
                         'field_survey' => 'Survei',
-                        'approved' => 'Disetujui',
+                        'governor_approval' => 'Persetujuan Gubernur',
+                        'approved' => 'Disetujui Gubernur',
                         'contract_signed' => 'PKS Terbit',
                         'rejected' => 'Ditolak',
                         'expired' => 'Gugur',
@@ -488,11 +477,11 @@ class BookingResource extends Resource
                     ->label('Filter Status')
                     ->options([
                         'pending' => 'Pending (Menunggu Tindak Lanjut)',
-                        'contacted' => 'Sudah Dihubungi WA',
                         'document_review' => 'Verifikasi Berkas',
                         'beauty_contest' => 'Tahap Beauty Contest (Seleksi Terbuka)',
                         'field_survey' => 'Survey Lapangan',
-                        'approved' => 'Disetujui',
+                        'governor_approval' => 'Proses Persetujuan Gubernur',
+                        'approved' => 'Disetujui Gubernur',
                         'contract_signed' => 'PKS Terbit',
                         'rejected' => 'Ditolak',
                         'expired' => 'Gugur (Batas Waktu)',
@@ -582,49 +571,7 @@ class BookingResource extends Resource
                             ->send();
                     }),
 
-                Tables\Actions\Action::make('hubungi_wa')
-                    ->label('WA')
-                    ->tooltip('Hubungi via WhatsApp')
-                    ->icon('heroicon-o-chat-bubble-left-ellipsis')
-                    ->color('success')
-                    ->iconButton()
-                    ->url(fn (Booking $record): string => $record->whatsapp_url, true)
-                    ->action(function (Booking $record) {
-                        if ($record->status === 'pending') {
-                            $record->update([
-                                'status' => 'contacted',
-                                'tanggal_dihubungi' => now(),
-                                'petugas_uptd_id' => Auth::id(),
-                            ]);
-                            Notification::make()
-                                ->title('Status Diperbarui')
-                                ->body("Status booking {$record->kode_booking} beralih ke 'Sudah Dihubungi via WhatsApp'.")
-                                ->success()
-                                ->send();
-                        }
-                    }),
-
                 Tables\Actions\ActionGroup::make([
-                    Tables\Actions\Action::make('hubungi_wa_menu')
-                        ->label('Chat WhatsApp')
-                        ->icon('heroicon-o-chat-bubble-left-ellipsis')
-                        ->color('success')
-                        ->url(fn (Booking $record): string => $record->whatsapp_url, true)
-                        ->action(function (Booking $record) {
-                            if ($record->status === 'pending') {
-                                $record->update([
-                                    'status' => 'contacted',
-                                    'tanggal_dihubungi' => now(),
-                                    'petugas_uptd_id' => Auth::id(),
-                                ]);
-                                Notification::make()
-                                    ->title('Status Diperbarui')
-                                    ->body("Status booking {$record->kode_booking} beralih ke 'Sudah Dihubungi via WhatsApp'.")
-                                    ->success()
-                                    ->send();
-                            }
-                        }),
-
                     Tables\Actions\Action::make('update_status')
                         ->label('Ubah Status')
                         ->icon('heroicon-o-arrow-path')
@@ -663,10 +610,10 @@ class BookingResource extends Resource
                                 return;
                             }
 
-                            if ($data['status'] === 'contract_signed' && ! static::canSignContract($record)) {
+                            if ($blockReason = $record->transitionBlockReason($data['status'])) {
                                 Notification::make()
-                                    ->title('Dokumen PKS Belum Terverifikasi')
-                                    ->body('Unggah dan verifikasi dokumen "Perjanjian Sewa (PKS)" terlebih dahulu sebelum mengaktifkan status PKS Ditandatangani.')
+                                    ->title('Syarat Perpindahan Status Belum Terpenuhi')
+                                    ->body($blockReason)
                                     ->danger()
                                     ->send();
 

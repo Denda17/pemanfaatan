@@ -24,7 +24,7 @@ class ListBookings extends ListRecords
 
     public function getTabs(): array
     {
-        $baruCount = Booking::whereIn('status', ['pending', 'contacted'])->count();
+        $baruCount = Booking::where('status', 'pending')->count();
         $verifikasiCount = Booking::where('status', 'document_review')
             ->orWhereHas('documents', fn (Builder $q) => $q->where('status_verifikasi', 'pending'))
             ->count();
@@ -46,7 +46,7 @@ class ListBookings extends ListRecords
                 ->icon('heroicon-m-inbox-arrow-down')
                 ->badge($baruCount > 0 ? $baruCount : null)
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['pending', 'contacted'])),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'pending')),
 
             'perlu_verifikasi' => Tab::make('Verifikasi Berkas')
                 ->icon('heroicon-m-clipboard-document-check')
@@ -82,9 +82,9 @@ class ListBookings extends ListRecords
                         });
                 })),
 
-            'aktif' => Tab::make('Disetujui / PKS Aktif')
+            'aktif' => Tab::make('Persetujuan / PKS Aktif')
                 ->icon('heroicon-m-check-badge')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['approved', 'contract_signed'])),
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['governor_approval', 'approved', 'contract_signed'])),
 
             'arsip' => Tab::make('Ditolak / Gugur')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['rejected', 'expired', 'cancelled'])),
