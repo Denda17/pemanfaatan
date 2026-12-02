@@ -192,6 +192,18 @@ class BookingResource extends Resource
                                             ->rows(2)
                                             ->columnSpanFull(),
 
+                                        Forms\Components\TextInput::make('luas_diminta')
+                                            ->label('Luas Diminta / Disepakati (m²)')
+                                            ->numeric()
+                                            ->minValue(1)
+                                            ->helperText('Sewa sebagian: luas yang diminta pemohon, dapat disesuaikan petugas sesuai hasil penilaian.')
+                                            ->visible(fn (?Booking $record): bool => filled($record?->luas_diminta)),
+
+                                        Forms\Components\Textarea::make('keterangan_lokasi_sebagian')
+                                            ->label('Keterangan Lokasi Bagian yang Disewa')
+                                            ->rows(2)
+                                            ->visible(fn (?Booking $record): bool => filled($record?->luas_diminta)),
+
                                         Forms\Components\FileUpload::make('proposal_bisnis_path')
                                             ->label('Dokumen Proposal Bisnis / Feasibility Study')
                                             ->disk('local')
@@ -364,7 +376,9 @@ class BookingResource extends Resource
                     ->description(function (Booking $record): string {
                         $unitNames = $record->unit_names_text;
 
-                        return ($unitNames ? 'Unit: '.$unitNames.' • ' : '').($record->asset?->kabupaten_kota ?? '-');
+                        $partial = $record->luas_diminta ? 'Sebagian · '.rtrim(rtrim(number_format((float) $record->luas_diminta, 2, ',', '.'), '0'), ',').' m² • ' : '';
+
+                        return $partial.($unitNames ? 'Unit: '.$unitNames.' • ' : '').($record->asset?->kabupaten_kota ?? '-');
                     })
                     ->searchable(),
 

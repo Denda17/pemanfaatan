@@ -78,6 +78,12 @@ class BookingController extends Controller
             'jabatan_pemohon' => 'nullable|string|max:100',
             'email' => 'nullable|email|max:255',
             'rencana_peruntukan' => 'required|string|max:1000',
+            'luas_diminta' => $asset->acceptsPartialLease()
+                ? ['nullable', 'numeric', 'min:1', 'max:'.$asset->maxPartialArea()]
+                : ['prohibited'],
+            'keterangan_lokasi_sebagian' => $asset->acceptsPartialLease()
+                ? ['nullable', 'string', 'max:1000', Rule::requiredIf(fn () => $request->filled('luas_diminta'))]
+                : ['prohibited'],
             'durasi_sewa_tahun' => 'required|integer|min:1|max:10',
             'skema_pembayaran' => 'required|in:sekaligus,bertahap',
             'proposal_bisnis' => [
@@ -94,6 +100,11 @@ class BookingController extends Controller
             'nama_instansi.required' => 'Nama Badan Usaha / Perusahaan wajib diisi untuk kategori Badan Usaha.',
             'nomor_whatsapp.required' => 'Nomor WhatsApp aktif wajib diisi agar petugas UPTD dapat menghubungi Anda.',
             'rencana_peruntukan.required' => 'Rencana peruntukan / jenis usaha wajib dijelaskan.',
+            'luas_diminta.min' => 'Luas yang diminta minimal 1 m².',
+            'luas_diminta.max' => 'Luas yang diminta tidak boleh melebihi luas objek (:max m²).',
+            'luas_diminta.prohibited' => 'Objek ini tidak menerima permohonan sewa sebagian.',
+            'keterangan_lokasi_sebagian.required' => 'Jelaskan lokasi atau bagian objek yang ingin Anda sewa.',
+            'keterangan_lokasi_sebagian.prohibited' => 'Objek ini tidak menerima permohonan sewa sebagian.',
             'durasi_sewa_tahun.required' => 'Rencana durasi sewa wajib dipilih.',
             'durasi_sewa_tahun.max' => 'Rencana durasi sewa maksimal 10 tahun.',
             'skema_pembayaran.required' => 'Skema pembayaran sewa wajib dipilih.',
@@ -150,6 +161,8 @@ class BookingController extends Controller
                     'nomor_whatsapp' => $validated['nomor_whatsapp'],
                     'email' => $validated['email'] ?? $user?->email,
                     'rencana_peruntukan' => $validated['rencana_peruntukan'],
+                    'luas_diminta' => $lockedAsset->acceptsPartialLease() ? ($validated['luas_diminta'] ?? null) : null,
+                    'keterangan_lokasi_sebagian' => $lockedAsset->acceptsPartialLease() && filled($validated['luas_diminta'] ?? null) ? $validated['keterangan_lokasi_sebagian'] : null,
                     'durasi_sewa_tahun' => (int) $validated['durasi_sewa_tahun'],
                     'skema_pembayaran' => $validated['skema_pembayaran'],
                     'proposal_bisnis_path' => $proposalPath,

@@ -116,7 +116,7 @@ class AssetResource extends Resource
                                     ->label('Tipe / Struktur Aset')
                                     ->options([
                                         'tunggal' => 'Aset Tunggal (Satu Objek Utuh)',
-                                        'multi_unit' => 'Aset Kompleks / Multi-Unit (Memiliki Ruko / Kios / Unit Mandiri)',
+                                        'kompleks_multi_unit' => 'Aset Kompleks / Multi-Unit (Memiliki Ruko / Kios / Unit Mandiri)',
                                     ])
                                     ->default('tunggal')
                                     ->live()
@@ -130,7 +130,13 @@ class AssetResource extends Resource
                                         'interactive_cluster' => 'Denah Cluster / Kompleks Interaktif',
                                     ])
                                     ->default('none')
-                                    ->visible(fn (Forms\Get $get) => $get('tipe_aset') === 'multi_unit'),
+                                    ->visible(fn (Forms\Get $get) => $get('tipe_aset') === 'kompleks_multi_unit'),
+
+                                Forms\Components\Toggle::make('terima_sewa_sebagian')
+                                    ->label('Terima Sewa Sebagian')
+                                    ->helperText('Aktifkan bila aset tunggal ini boleh disewa sebagian (misalnya lahan luas). Pemohon akan mengisi luas yang diminta dan keterangan lokasi. Luas yang disetujui tetap ditentukan petugas.')
+                                    ->default(false)
+                                    ->visible(fn (Forms\Get $get) => $get('tipe_aset') !== 'kompleks_multi_unit'),
                             ])->columns(2),
 
                         Forms\Components\Tabs\Tab::make('2. Lokasi & Luas')
@@ -288,8 +294,8 @@ class AssetResource extends Resource
                 Tables\Columns\TextColumn::make('tipe_aset')
                     ->label('Tipe')
                     ->badge()
-                    ->color(fn (string $state): string => $state === 'multi_unit' ? 'purple' : 'gray')
-                    ->formatStateUsing(fn (string $state, Asset $record): string => $state === 'multi_unit' ? 'Multi-Unit ('.$record->units()->count().' Unit)' : 'Tunggal')
+                    ->color(fn (string $state): string => $state === 'kompleks_multi_unit' ? 'purple' : 'gray')
+                    ->formatStateUsing(fn (string $state, Asset $record): string => $state === 'kompleks_multi_unit' ? 'Multi-Unit ('.$record->units()->count().' Unit)' : 'Tunggal')
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('booking_deadline_at')

@@ -41,6 +41,7 @@ class Asset extends Model implements HasMedia
         'site_plan_url',
         'site_plan_type',
         'tipe_aset',
+        'terima_sewa_sebagian',
         'video_path',
         'video_url',
         'fasilitas',
@@ -56,6 +57,7 @@ class Asset extends Model implements HasMedia
         'foto_galeri' => 'array',
         'fasilitas' => 'array',
         'is_featured' => 'boolean',
+        'terima_sewa_sebagian' => 'boolean',
         'booking_opened_at' => 'datetime',
         'booking_deadline_at' => 'datetime',
     ];
@@ -245,6 +247,25 @@ class Asset extends Model implements HasMedia
                     });
             })
             ->orderBy('nomor_unit');
+    }
+
+    /**
+     * Hanya aset tunggal yang ditandai admin yang menerima permohonan sewa sebagian.
+     */
+    public function acceptsPartialLease(): bool
+    {
+        return (bool) $this->terima_sewa_sebagian && ! $this->isMultiUnit();
+    }
+
+    /**
+     * Batas luas (m²) yang dapat diminta: luas bangunan untuk objek bangunan, selain itu luas tanah.
+     */
+    public function maxPartialArea(): float
+    {
+        $isBuilding = in_array($this->bentuk_objek, ['Bangunan', 'Gedung', 'Ruko'], true);
+        $primary = (float) ($isBuilding ? $this->luas_bangunan : $this->luas_tanah);
+
+        return $primary > 0 ? $primary : (float) ($isBuilding ? $this->luas_tanah : $this->luas_bangunan);
     }
 
     public function isMultiUnit(): bool

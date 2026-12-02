@@ -148,7 +148,7 @@
 
                             <!-- Peruntukan preview -->
                             <p class="text-xs text-gray-600 mt-2 line-clamp-1 italic font-normal">
-                                Peruntukan: "{{ $item->rencana_peruntukan }}"
+                                Peruntukan: "{{ $item->rencana_peruntukan }}"@if($item->luas_diminta) &middot; Sewa sebagian {{ rtrim(rtrim(number_format((float) $item->luas_diminta, 2, ',', '.'), '0'), ',') }} m²@endif
                             </p>
 
                             @if($isBeautyContestLoser)

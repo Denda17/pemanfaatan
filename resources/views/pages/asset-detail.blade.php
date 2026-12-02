@@ -928,6 +928,30 @@
                                 @enderror
                             </div>
 
+                            @if($asset->acceptsPartialLease())
+                                <!-- Sewa Sebagian (hanya untuk aset yang ditandai admin) -->
+                                <div class="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-3">
+                                    <div>
+                                        <p class="text-xs font-extrabold text-emerald-800">Sewa Sebagian Objek (opsional)</p>
+                                        <p class="text-[11px] text-emerald-700 mt-0.5 leading-relaxed">Objek ini dapat disewa sebagian. Kosongkan bila Anda ingin menyewa keseluruhan. Luas yang disetujui dan tarifnya ditetapkan petugas UPTD setelah penilaian.</p>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">Luas yang Diminta (m²)</label>
+                                        <input type="number" step="0.01" min="1" max="{{ $asset->maxPartialArea() }}" name="luas_diminta" value="{{ old('luas_diminta') }}" placeholder="Maksimal {{ rtrim(rtrim(number_format($asset->maxPartialArea(), 2, '.', ''), '0'), '.') }} m²" class="w-full px-3.5 py-2.5 bg-white border border-emerald-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                                        @error('luas_diminta')
+                                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">Keterangan Lokasi Bagian yang Diminta</label>
+                                        <textarea name="keterangan_lokasi_sebagian" rows="2" placeholder="Contoh: sisi depan menghadap jalan raya, sebelah utara pagar..." class="w-full px-3.5 py-2.5 bg-white border border-emerald-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">{{ old('keterangan_lokasi_sebagian') }}</textarea>
+                                        @error('keterangan_lokasi_sebagian')
+                                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                </div>
+                            @endif
+
                             <!-- Rencana Peruntukan Usaha -->
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 mb-1">

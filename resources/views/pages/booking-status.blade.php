@@ -1194,6 +1194,16 @@
                         </a>
                     </div>
                     @endif
+                    @if($booking->luas_diminta)
+                    <div class="sm:col-span-2">
+                        <span class="text-gray-400 font-bold uppercase tracking-wider text-[10px] block mb-1">Sewa Sebagian:</span>
+                        <div class="p-3.5 bg-emerald-50 rounded-2xl text-emerald-900 border border-emerald-200 leading-relaxed font-medium">
+                            <strong>{{ rtrim(rtrim(number_format((float) $booking->luas_diminta, 2, ',', '.'), '0'), ',') }} m²</strong>
+                            @if($booking->keterangan_lokasi_sebagian) &mdash; {{ $booking->keterangan_lokasi_sebagian }} @endif
+                            <span class="block text-[11px] text-emerald-700 mt-1">Luas yang disetujui dan tarif ditetapkan petugas UPTD.</span>
+                        </div>
+                    </div>
+                    @endif
                     <div class="sm:col-span-2">
                         <span class="text-gray-400 font-bold uppercase tracking-wider text-[10px] block mb-1">Rencana Konsep Usaha:</span>
                         <div class="p-3.5 bg-gray-50 rounded-2xl text-gray-700 border border-gray-200 leading-relaxed font-medium">

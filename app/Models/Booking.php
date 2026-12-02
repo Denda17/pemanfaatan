@@ -34,6 +34,8 @@ class Booking extends Model
         'nomor_whatsapp',
         'email',
         'rencana_peruntukan',
+        'luas_diminta',
+        'keterangan_lokasi_sebagian',
         'durasi_sewa_tahun',
         'skema_pembayaran',
         'proposal_bisnis_path',
@@ -58,6 +60,7 @@ class Booking extends Model
 
     protected $casts = [
         'durasi_sewa_tahun' => 'integer',
+        'luas_diminta' => 'decimal:2',
         'selected_unit_ids' => 'array',
         'tanggal_booking' => 'datetime',
         'tanggal_dihubungi' => 'datetime',
