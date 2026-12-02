@@ -276,6 +276,34 @@ class BookingController extends Controller
         return $query->first();
     }
 
+    /**
+     * Pesan penolakan bila dokumen persyaratan ini sudah terverifikasi (atau setoran termin 1 sudah lunas),
+     * sehingga pemohon tidak dapat menimpanya. Perbaikan hanya dapat dibuka petugas dengan status Revisi.
+     */
+    private function verifiedDocumentLockMessage(Booking $booking, BookingRequirement $requirement): ?string
+    {
+        $existing = BookingDocument::where('booking_id', $booking->id)
+            ->where('booking_requirement_id', $requirement->id)
+            ->first();
+
+        if ($existing && $existing->status_verifikasi === 'verified') {
+            return 'Dokumen "'.$requirement->nama_persyaratan.'" sudah diverifikasi petugas dan tidak dapat diunggah ulang. Hubungi petugas UPTD bila perlu perbaikan.';
+        }
+
+        if ($requirement->kode === 'REQ_BUKTI_BAYAR') {
+            $termin1Paid = BookingPayment::where('booking_id', $booking->id)
+                ->where('termin_ke', 1)
+                ->where('status_pembayaran', 'lunas')
+                ->exists();
+
+            if ($termin1Paid) {
+                return 'Setoran Termin ke-1 sudah dinyatakan lunas dan tidak dapat diunggah ulang.';
+            }
+        }
+
+        return null;
+    }
+
     private function duplicateBookingMessage(Booking $existingBooking): string
     {
         return "Anda telah mengajukan minat untuk objek/unit ini dengan Kode Booking {$existingBooking->kode_booking}. Setiap pemohon hanya dapat mengajukan 1 kali (dibatasi 1 permohonan aktif per unit).";
@@ -570,6 +598,10 @@ class BookingController extends Controller
             abort(403, 'Dokumen "'.$requirement->nama_persyaratan.'" diterbitkan oleh Tim Admin UPTD BPKAD Jawa Barat dan tidak dapat diunggah oleh pemohon.');
         }
 
+        if ($lockedMessage = $this->verifiedDocumentLockMessage($booking, $requirement)) {
+            return back()->with('error', $lockedMessage);
+        }
+
         $file = $request->file('dokumen_file');
 
         // Lindungi dokumen identitas/pribadi (KTP, NPWP, NIB) dengan watermark pelindungan data pribadi (UU PDP)
@@ -580,43 +612,63 @@ class BookingController extends Controller
         // Simpan ke private disk ('local' -> storage/app/private) agar tidak dapat diakses langsung via URL publik
         $path = $file->store('booking-documents', 'local');
 
-        BookingDocument::updateOrCreate(
-            [
-                'booking_id' => $booking->id,
-                'booking_requirement_id' => $requirement->id,
-            ],
-            [
-                'nomor_dokumen' => $requirement->kode.'/'.$booking->kode_booking,
-                'tanggal_dokumen' => now(),
-                'file_path' => $path,
-                'file_name' => $file->getClientOriginalName(),
-                'file_size' => $file->getSize(),
-                'file_type' => $file->getClientMimeType(),
-                'status_verifikasi' => 'pending',
-                'catatan' => null, // reset catatan revisi saat pemohon mengunggah ulang
-            ]
-        );
+        $blockedMessage = DB::transaction(function () use ($booking, $requirement, $path, $file) {
+            // Kunci baris dokumen lalu cek ulang: admin mungkin baru saja memverifikasinya.
+            BookingDocument::where('booking_id', $booking->id)
+                ->where('booking_requirement_id', $requirement->id)
+                ->lockForUpdate()
+                ->first();
 
-        if ($requirement->kode === 'REQ_PROPOSAL') {
-            $booking->update(['proposal_bisnis_path' => $path]);
-        }
+            if ($lockedMessage = $this->verifiedDocumentLockMessage($booking, $requirement)) {
+                return $lockedMessage;
+            }
 
-        if ($requirement->kode === 'REQ_BUKTI_BAYAR' && $booking->skema_pembayaran === 'bertahap') {
-            BookingPayment::updateOrCreate(
+            BookingDocument::updateOrCreate(
                 [
                     'booking_id' => $booking->id,
-                    'termin_ke' => 1,
+                    'booking_requirement_id' => $requirement->id,
                 ],
                 [
-                    'tahun_ke' => 'Tahun ke-1',
+                    'nomor_dokumen' => $requirement->kode.'/'.$booking->kode_booking,
+                    'tanggal_dokumen' => now(),
                     'file_path' => $path,
                     'file_name' => $file->getClientOriginalName(),
                     'file_size' => $file->getSize(),
-                    'tanggal_bayar' => now(),
-                    'status_pembayaran' => 'pending_verifikasi',
-                    'catatan' => null,
+                    'file_type' => $file->getClientMimeType(),
+                    'status_verifikasi' => 'pending',
+                    'catatan' => null, // reset catatan revisi saat pemohon mengunggah ulang
                 ]
             );
+
+            if ($requirement->kode === 'REQ_PROPOSAL') {
+                $booking->update(['proposal_bisnis_path' => $path]);
+            }
+
+            if ($requirement->kode === 'REQ_BUKTI_BAYAR' && $booking->skema_pembayaran === 'bertahap') {
+                BookingPayment::updateOrCreate(
+                    [
+                        'booking_id' => $booking->id,
+                        'termin_ke' => 1,
+                    ],
+                    [
+                        'tahun_ke' => 'Tahun ke-1',
+                        'file_path' => $path,
+                        'file_name' => $file->getClientOriginalName(),
+                        'file_size' => $file->getSize(),
+                        'tanggal_bayar' => now(),
+                        'status_pembayaran' => 'pending_verifikasi',
+                        'catatan' => null,
+                    ]
+                );
+            }
+
+            return null;
+        });
+
+        if ($blockedMessage) {
+            Storage::disk('local')->delete($path);
+
+            return back()->with('error', $blockedMessage);
         }
 
         return back()->with('success', 'Dokumen "'.$requirement->nama_persyaratan.'" berhasil diunggah dan sedang menunggu verifikasi Tim UPTD BPKAD Jabar.');
@@ -707,6 +759,11 @@ class BookingController extends Controller
 
         if ($existingPayment && $existingPayment->status_pembayaran === 'lunas') {
             return back()->with('error', "Setoran Termin ke-{$terminKe} sudah diverifikasi lunas dan tidak dapat diunggah ulang.");
+        }
+
+        if ($terminKe === 1 && ($reqBuktiLocked = BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->first())
+            && ($lockedMessage = $this->verifiedDocumentLockMessage($booking, $reqBuktiLocked))) {
+            return back()->with('error', $lockedMessage);
         }
 
         if ($terminKe >= 2 && (! $existingPayment || (! $existingPayment->hasIssuedPaymentCode() && ! in_array($existingPayment->status_pembayaran, ['kode_terbit', 'pending_verifikasi', 'ditolak'], true)))) {
