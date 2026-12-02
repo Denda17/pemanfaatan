@@ -200,7 +200,8 @@ class DocumentsRelationManager extends RelationManager
                         }
 
                         $deadline = $record->tanggal_dokumen->copy()->addMonthsNoOverflow(3);
-                        $lines[] = 'Batas PKS: '.$deadline->format('d M Y').($deadline->endOfDay()->isPast() ? ' (LEWAT)' : '');
+                        $lapsed = $record->booking?->status !== 'contract_signed' && $deadline->endOfDay()->isPast();
+                        $lines[] = 'Batas PKS: '.$deadline->format('d M Y').($lapsed ? ' (LEWAT)' : '');
 
                         return implode(' • ', $lines);
                     })

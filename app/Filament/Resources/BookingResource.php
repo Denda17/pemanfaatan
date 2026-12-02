@@ -107,6 +107,13 @@ class BookingResource extends Resource
     }
 
     /**
+     * Status awal yang boleh dipilih saat petugas membuat permohonan secara manual.
+     *
+     * @var array<int, string>
+     */
+    public const CREATABLE_STATUSES = ['pending', 'document_review'];
+
+    /**
      * Pilihan status: status saat ini ditambah tujuan yang diizinkan alur kerja.
      *
      * @return array<string, string>
@@ -116,7 +123,8 @@ class BookingResource extends Resource
         $all = static::allStatusOptions();
 
         if (! $record || ! $record->exists) {
-            return $all;
+            // Input manual hanya boleh membuka alur; status lanjutan melewati syarat dokumen/pembayaran.
+            return array_intersect_key($all, array_flip(static::CREATABLE_STATUSES));
         }
 
         $current = $record->getOriginal('status') ?? $record->status;

@@ -775,8 +775,11 @@ class Booking extends Model
         $negative = in_array($this->status, ['rejected', 'expired', 'cancelled'], true);
         $current = $this->status_step;
         $signed = $this->status === 'contract_signed';
-        $kepgubDate = $this->kepgubDate();
-        $deadline = $this->signingDeadline();
+        // Catatan tanggal hanya ditampilkan setelah Keputusan Gubernur terverifikasi (status approved ke atas),
+        // supaya tanggal yang belum diverifikasi tidak sampai ke pemohon.
+        $approvedOrLater = in_array($this->status, ['approved', 'contract_signed'], true);
+        $kepgubDate = $approvedOrLater ? $this->kepgubDate() : null;
+        $deadline = $this->status === 'approved' ? $this->signingDeadline() : null;
         $deadlineText = $deadline ? $deadline->locale('id')->translatedFormat('j F Y') : null;
 
         $definitions = [
@@ -807,12 +810,12 @@ class Booking extends Model
             5 => [
                 'title' => 'Pembayaran Uang Sewa',
                 'desc' => 'Penyetoran uang sewa ke Kas Umum Daerah dan penyerahan bukti setor, sebelum penandatanganan PKS',
-                'note' => $deadlineText && ! $signed ? 'Lunasi dan tandatangani PKS sebelum '.$deadlineText : null,
+                'note' => $deadlineText ? 'Lunasi dan tandatangani PKS sebelum '.$deadlineText : null,
             ],
             6 => [
                 'title' => 'Penandatanganan PKS & Sewa Aktif',
                 'desc' => 'Penandatanganan Perjanjian Kerjasama Sewa setelah uang sewa dinyatakan lunas',
-                'note' => $this->isSigningDeadlineLapsed() ? 'Batas 3 bulan sejak Keputusan Gubernur terlampaui; hubungi petugas UPTD.' : null,
+                'note' => $this->status === 'approved' && $this->isSigningDeadlineLapsed() ? 'Batas 3 bulan sejak Keputusan Gubernur terlampaui; hubungi petugas UPTD.' : null,
             ],
         ];
 
@@ -833,8 +836,13 @@ class Booking extends Model
      */
     public function kepgubDocument(): ?BookingDocument
     {
+        // Bila ada lebih dari satu (mis. Kepgub baru setelah yang lama lewat batas): yang terverifikasi
+        // lebih dulu, lalu tanggal penandatanganan terbaru.
         return $this->documents()
             ->whereHas('requirement', fn (Builder $q) => $q->where('kode', 'REQ_KEPUTUSAN_GUBERNUR'))
+            ->orderByRaw("CASE WHEN status_verifikasi = 'verified' THEN 0 ELSE 1 END")
+            ->orderByDesc('tanggal_dokumen')
+            ->orderByDesc('id')
             ->first();
     }
 

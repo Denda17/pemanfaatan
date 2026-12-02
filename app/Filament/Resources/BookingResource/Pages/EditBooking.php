@@ -49,6 +49,32 @@ class EditBooking extends EditRecord
         $record->asset?->syncBookingStatus();
     }
 
+    public function getSubheading(): ?string
+    {
+        /** @var Booking $record */
+        $record = $this->getRecord();
+        $deadline = $record->signingDeadline();
+
+        if (! $deadline || in_array($record->status, ['rejected', 'expired', 'cancelled'], true)) {
+            return null;
+        }
+
+        $signedOn = $record->kepgubDate()->format('d/m/Y');
+        $until = $deadline->format('d/m/Y');
+
+        if ($record->status === 'contract_signed') {
+            return "Keputusan Gubernur ditandatangani {$signedOn}.";
+        }
+
+        if ($record->isSigningDeadlineLapsed()) {
+            return "BATAS 3 BULAN TERLAMPAUI: Keputusan Gubernur ditandatangani {$signedOn}, batas penandatanganan PKS {$until}. Sewa batal demi hukum (Pasal 129 ayat 6); periksa tanggal Kepgub atau ajukan persetujuan baru.";
+        }
+
+        $remaining = (int) now()->startOfDay()->diffInDays($deadline->copy()->startOfDay());
+
+        return "Keputusan Gubernur ditandatangani {$signedOn}. Batas penandatanganan PKS: {$until} (sisa {$remaining} hari).";
+    }
+
     protected function getHeaderActions(): array
     {
         return [
