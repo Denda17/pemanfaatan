@@ -85,6 +85,45 @@ class BookingResource extends Resource
     /**
      * Guardrail: Status PKS Terbit (contract_signed) hanya boleh diaktifkan jika berkas PKS sudah terverifikasi.
      */
+    /**
+     * Semua label status yang dikenal petugas.
+     *
+     * @return array<string, string>
+     */
+    public static function allStatusOptions(): array
+    {
+        return [
+            'pending' => 'Menunggu Tindak Lanjut (Baru Masuk)',
+            'contacted' => 'Sudah Dihubungi via WhatsApp',
+            'document_review' => 'Pengumpulan & Verifikasi Berkas',
+            'beauty_contest' => 'Tahap Beauty Contest (Seleksi Terbuka)',
+            'field_survey' => 'Peninjauan / Survey Lapangan',
+            'approved' => 'Disetujui Pengelola Barang',
+            'contract_signed' => 'PKS Ditandatangani & Sewa Aktif',
+            'rejected' => 'Dibatalkan / Tidak Memenuhi Syarat',
+            'expired' => 'Gugur / Melewati Batas Waktu 5 Hari Kerja',
+        ];
+    }
+
+    /**
+     * Pilihan status: status saat ini ditambah tujuan yang diizinkan alur kerja.
+     *
+     * @return array<string, string>
+     */
+    public static function statusOptionsFor(?Booking $record): array
+    {
+        $all = static::allStatusOptions();
+
+        if (! $record || ! $record->exists) {
+            return $all;
+        }
+
+        $current = $record->getOriginal('status') ?? $record->status;
+        $permitted = array_merge([$current], $record->allowedAdminStatusTargets());
+
+        return array_intersect_key($all, array_flip($permitted));
+    }
+
     public static function canSignContract(Booking $booking): bool
     {
         return $booking->documents()
@@ -261,17 +300,7 @@ class BookingResource extends Resource
 
                                         Forms\Components\Select::make('status')
                                             ->label('Status Tahapan Proses')
-                                            ->options([
-                                                'pending' => 'Menunggu Tindak Lanjut (Baru Masuk)',
-                                                'contacted' => 'Sudah Dihubungi via WhatsApp',
-                                                'document_review' => 'Pengumpulan & Verifikasi Berkas',
-                                                'beauty_contest' => 'Tahap Beauty Contest (Seleksi Terbuka)',
-                                                'field_survey' => 'Peninjauan / Survey Lapangan',
-                                                'approved' => 'Disetujui Pengelola Barang',
-                                                'contract_signed' => 'PKS Ditandatangani & Sewa Aktif',
-                                                'rejected' => 'Dibatalkan / Tidak Memenuhi Syarat',
-                                                'expired' => 'Gugur / Melewati Batas Waktu 5 Hari Kerja',
-                                            ])
+                                            ->options(fn (?Booking $record): array => static::statusOptionsFor($record))
                                             ->required()
                                             ->live()
                                             ->default('pending')
@@ -582,21 +611,28 @@ class BookingResource extends Resource
                         ->form([
                             Forms\Components\Select::make('status')
                                 ->label('Pilih Status Baru')
-                                ->options([
-                                    'contacted' => 'Sudah Dihubungi via WhatsApp',
-                                    'document_review' => 'Pengumpulan & Verifikasi Berkas',
-                                    'field_survey' => 'Peninjauan / Survey Lapangan',
-                                    'approved' => 'Disetujui Pengelola Barang',
-                                    'contract_signed' => 'PKS Ditandatangani & Sewa Aktif',
-                                    'rejected' => 'Dibatalkan / Tidak Memenuhi Syarat',
-                                ])
+                                ->options(fn (Booking $record): array => array_diff_key(
+                                    static::statusOptionsFor($record),
+                                    [$record->status => true]
+                                ))
                                 ->required(),
 
                             Forms\Components\Textarea::make('catatan_admin')
                                 ->label('Catatan Petugas UPTD')
                                 ->rows(2),
                         ])
+                        ->visible(fn (Booking $record): bool => $record->allowedAdminStatusTargets() !== [])
                         ->action(function (Booking $record, array $data) {
+                            if (! $record->canAdminTransitionTo($data['status'])) {
+                                Notification::make()
+                                    ->title('Perpindahan Status Tidak Diizinkan')
+                                    ->body("Status \"{$record->status_label}\" tidak dapat langsung diubah ke status yang dipilih.")
+                                    ->danger()
+                                    ->send();
+
+                                return;
+                            }
+
                             if ($data['status'] === 'contract_signed' && ! static::canSignContract($record)) {
                                 Notification::make()
                                     ->title('Dokumen PKS Belum Terverifikasi')
@@ -641,6 +677,7 @@ class BookingResource extends Resource
         return [
             RelationManagers\DocumentsRelationManager::class,
             RelationManagers\TerminPaymentsRelationManager::class,
+            RelationManagers\StatusHistoriesRelationManager::class,
         ];
     }
 

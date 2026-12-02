@@ -21,6 +21,16 @@ class EditBooking extends EditRecord
         $record = $this->getRecord();
         $newStatus = $this->data['status'] ?? null;
 
+        if ($newStatus && ! $record->canAdminTransitionTo($newStatus)) {
+            Notification::make()
+                ->title('Perpindahan Status Tidak Diizinkan')
+                ->body("Status \"{$record->status_label}\" tidak dapat langsung diubah ke status yang dipilih.")
+                ->danger()
+                ->send();
+
+            $this->halt();
+        }
+
         if ($newStatus === 'contract_signed' && $record->status !== 'contract_signed' && ! BookingResource::canSignContract($record)) {
             Notification::make()
                 ->title('Dokumen PKS Belum Terverifikasi')
@@ -119,6 +129,45 @@ class EditBooking extends EditRecord
                     Notification::make()
                         ->title('Pemenang Beauty Contest Ditetapkan')
                         ->body("{$record->nama_pemohon} ditetapkan sebagai pemenang sewa objek ini.")
+                        ->success()
+                        ->send();
+                }),
+
+            Actions\Action::make('pulihkan_permohonan')
+                ->label('Pulihkan Permohonan')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->color('warning')
+                ->visible(fn (Booking $record): bool => $record->status === 'rejected' && (bool) Auth::user()?->isKepalaUptd())
+                ->requiresConfirmation()
+                ->modalHeading('Pulihkan Permohonan yang Ditolak')
+                ->modalDescription('Permohonan akan kembali ke tahap Verifikasi Berkas. Kewenangan khusus Kepala UPTD. Tindakan ini dicatat pada riwayat status dan pemohon akan diberi tahu.')
+                ->form([
+                    Forms\Components\Textarea::make('alasan_pemulihan')
+                        ->label('Alasan Pemulihan')
+                        ->helperText('Wajib diisi, tersimpan sebagai riwayat dan dapat diaudit.')
+                        ->required()
+                        ->minLength(10)
+                        ->maxLength(1000)
+                        ->rows(3),
+                ])
+                ->action(function (Booking $record, array $data): void {
+                    try {
+                        $record->restoreFromRejection(Auth::user(), $data['alasan_pemulihan']);
+                    } catch (\DomainException $e) {
+                        Notification::make()
+                            ->title('Permohonan Tidak Dapat Dipulihkan')
+                            ->body($e->getMessage())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    $this->refreshFormData(['status', 'alasan_penolakan', 'catatan_admin']);
+
+                    Notification::make()
+                        ->title('Permohonan Dipulihkan')
+                        ->body('Status kembali ke Verifikasi Berkas dan tercatat pada riwayat.')
                         ->success()
                         ->send();
                 }),

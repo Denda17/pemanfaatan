@@ -11,7 +11,10 @@ use App\Models\BookingRequirement;
 use App\Services\DocumentWatermarkService;
 use App\Services\SuratPermohonanService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class BookingController extends Controller
@@ -50,45 +53,15 @@ class BookingController extends Controller
             if ($validUnits->isEmpty()) {
                 return back()->withInput()->with('error', 'Unit ruko yang dipilih tidak valid.');
             }
+        }
 
-            foreach ($validUnits as $vu) {
-                if ($vu->status_ketersediaan === 'tersewa') {
-                    return back()->withInput()->with('error', "Unit {$vu->nomor_unit} telah berstatus tersewa aktif.");
-                }
-                if ($vu->isBookingClosed()) {
-                    return back()->withInput()->with('error', "Masa pendaftaran minat untuk Unit {$vu->nomor_unit} telah berakhir.");
-                }
-            }
-        } elseif ($asset->isBookingClosed()) {
-            // Cek apakah jendela pengajuan minat (5 hari kerja sejak peminat pertama) telah ditutup untuk aset reguler
-            return back()->with('error', 'Mohon maaf, batas waktu pendaftaran minat (5 hari kerja) untuk aset ini telah ditutup.');
+        if ($availabilityError = $this->bookingAvailabilityError($asset, $validUnits)) {
+            return back()->withInput()->with('error', $availabilityError);
         }
 
         // Cek anti-spam: 1 akun pemohon hanya boleh memiliki 1 pengajuan aktif per aset (atau per unit jika multi-unit)
-        $existingBookingQuery = Booking::where('asset_id', $asset->id)
-            ->where(function ($q) use ($user, $request) {
-                if ($user) {
-                    $q->where('user_id', $user->id)
-                        ->orWhere('email', $user->email);
-                }
-                if ($request->filled('email')) {
-                    $q->orWhere('email', $request->input('email'));
-                }
-            })
-            ->whereNotIn('status', ['rejected']);
-
-        if ($asset->isMultiUnit() && ! empty($unitIds)) {
-            $existingBookingQuery->where(function ($q) use ($unitIds) {
-                $q->whereIn('asset_unit_id', $unitIds);
-                foreach ($unitIds as $uid) {
-                    $q->orWhereJsonContains('selected_unit_ids', (int) $uid);
-                }
-            });
-        }
-
-        $existingBooking = $existingBookingQuery->first();
-        if ($existingBooking) {
-            return back()->with('error', "Anda telah mengajukan minat untuk objek/unit ini dengan Kode Booking {$existingBooking->kode_booking}. Setiap pemohon hanya dapat mengajukan 1 kali (dibatasi 1 permohonan aktif per unit).");
+        if ($existingBooking = $this->findExistingActiveBooking($asset, $unitIds, $user, $request->input('email'))) {
+            return back()->with('error', $this->duplicateBookingMessage($existingBooking));
         }
 
         $validated = $request->validate([
@@ -140,67 +113,172 @@ class BookingController extends Controller
         }
 
         $primaryUnitId = ! empty($unitIds) ? $unitIds[0] : null;
+        $proposalOriginalName = $request->hasFile('proposal_bisnis') ? $request->file('proposal_bisnis')->getClientOriginalName() : null;
+        $proposalSize = $request->hasFile('proposal_bisnis') ? $request->file('proposal_bisnis')->getSize() : null;
+        $proposalMime = $request->hasFile('proposal_bisnis') ? $request->file('proposal_bisnis')->getClientMimeType() : null;
 
-        $booking = Booking::create([
-            'asset_id' => $asset->id,
-            'asset_unit_id' => $primaryUnitId,
-            'selected_unit_ids' => ! empty($unitIds) ? $unitIds : null,
-            'user_id' => $user?->id,
-            'tipe_pemohon' => $validated['tipe_pemohon'],
-            'nama_pemohon' => $validated['nama_pemohon'],
-            'nik_atau_nib' => $validated['nik_atau_nib'] ?? ($user?->nik ?? $user?->nib),
-            'nama_instansi' => $isBadanUsaha ? $validated['nama_instansi'] : 'Perorangan',
-            'jabatan_pemohon' => $isBadanUsaha ? ($validated['jabatan_pemohon'] ?? 'Pimpinan / Penanggung Jawab') : 'Pemohon Perseorangan',
-            'nomor_whatsapp' => $validated['nomor_whatsapp'],
-            'email' => $validated['email'] ?? $user?->email,
-            'rencana_peruntukan' => $validated['rencana_peruntukan'],
-            'durasi_sewa_tahun' => (int) $validated['durasi_sewa_tahun'],
-            'skema_pembayaran' => $validated['skema_pembayaran'],
-            'proposal_bisnis_path' => $proposalPath,
-            'status' => 'pending',
-            'tanggal_booking' => now(),
-        ]);
+        try {
+            $outcome = DB::transaction(function () use ($asset, $unitIds, $user, $request, $validated, $isBadanUsaha, $proposalPath, $primaryUnitId, $proposalOriginalName, $proposalSize, $proposalMime) {
+                // Urutan kunci selalu: baris aset terlebih dahulu, lalu unit (terurut) agar tidak terjadi deadlock.
+                $lockedAsset = Asset::whereKey($asset->id)->lockForUpdate()->firstOrFail();
+                $lockedUnits = $lockedAsset->isMultiUnit()
+                    ? AssetUnit::where('asset_id', $lockedAsset->id)->whereIn('id', $unitIds)->orderBy('id')->lockForUpdate()->get()
+                    : collect();
 
-        if ($proposalPath) {
-            $proposalReq = BookingRequirement::where('kode', 'REQ_PROPOSAL')->first();
-            if ($proposalReq) {
-                BookingDocument::create([
-                    'booking_id' => $booking->id,
-                    'booking_requirement_id' => $proposalReq->id,
-                    'nomor_dokumen' => 'PROP/'.$booking->kode_booking,
-                    'tanggal_dokumen' => now(),
-                    'file_path' => $proposalPath,
-                    'file_name' => $request->file('proposal_bisnis')->getClientOriginalName(),
-                    'file_size' => $request->file('proposal_bisnis')->getSize(),
-                    'file_type' => $request->file('proposal_bisnis')->getClientMimeType(),
-                    'status_verifikasi' => 'pending',
-                    'catatan' => 'Diunggah mandiri oleh pemohon saat pengajuan sewa > 5 tahun',
-                ]);
-            }
-        }
-
-        // Jalankan countdown 5 hari kerja
-        if ($asset->isMultiUnit()) {
-            foreach ($validUnits as $vu) {
-                if ($vu->status_ketersediaan === 'tersedia' || ! $vu->booking_deadline_at) {
-                    $vu->startBookingCountdown();
+                if ($lockedAsset->isMultiUnit() && $lockedUnits->isEmpty()) {
+                    return ['error' => 'Unit ruko yang dipilih tidak valid.'];
                 }
-            }
-        } else {
-            // Jika ini adalah peminat pertama pada aset reguler, tetapkan deadline penutupan (5 hari kerja s.d. 23:59 WIB)
-            if ($asset->status_ketersediaan === 'tersedia' || ! $asset->booking_deadline_at) {
-                $openedAt = now();
-                $deadlineAt = Asset::calculateBookingDeadline($openedAt);
-                $asset->update([
-                    'status_ketersediaan' => 'proses_booking',
-                    'booking_opened_at' => $asset->booking_opened_at ?? $openedAt,
-                    'booking_deadline_at' => $deadlineAt,
+
+                if ($availabilityError = $this->bookingAvailabilityError($lockedAsset, $lockedUnits)) {
+                    return ['error' => $availabilityError];
+                }
+
+                if ($existingBooking = $this->findExistingActiveBooking($lockedAsset, $unitIds, $user, $request->input('email'))) {
+                    return ['error' => $this->duplicateBookingMessage($existingBooking)];
+                }
+
+                $booking = Booking::createWithUniqueCode([
+                    'asset_id' => $lockedAsset->id,
+                    'asset_unit_id' => $primaryUnitId,
+                    'selected_unit_ids' => ! empty($unitIds) ? $unitIds : null,
+                    'user_id' => $user?->id,
+                    'tipe_pemohon' => $validated['tipe_pemohon'],
+                    'nama_pemohon' => $validated['nama_pemohon'],
+                    'nik_atau_nib' => $validated['nik_atau_nib'] ?? ($user?->nik ?? $user?->nib),
+                    'nama_instansi' => $isBadanUsaha ? $validated['nama_instansi'] : 'Perorangan',
+                    'jabatan_pemohon' => $isBadanUsaha ? ($validated['jabatan_pemohon'] ?? 'Pimpinan / Penanggung Jawab') : 'Pemohon Perseorangan',
+                    'nomor_whatsapp' => $validated['nomor_whatsapp'],
+                    'email' => $validated['email'] ?? $user?->email,
+                    'rencana_peruntukan' => $validated['rencana_peruntukan'],
+                    'durasi_sewa_tahun' => (int) $validated['durasi_sewa_tahun'],
+                    'skema_pembayaran' => $validated['skema_pembayaran'],
+                    'proposal_bisnis_path' => $proposalPath,
+                    'status' => 'pending',
+                    'tanggal_booking' => now(),
                 ]);
+
+                if ($proposalPath) {
+                    $proposalReq = BookingRequirement::where('kode', 'REQ_PROPOSAL')->first();
+                    if ($proposalReq) {
+                        BookingDocument::create([
+                            'booking_id' => $booking->id,
+                            'booking_requirement_id' => $proposalReq->id,
+                            'nomor_dokumen' => 'PROP/'.$booking->kode_booking,
+                            'tanggal_dokumen' => now(),
+                            'file_path' => $proposalPath,
+                            'file_name' => $proposalOriginalName,
+                            'file_size' => $proposalSize,
+                            'file_type' => $proposalMime,
+                            'status_verifikasi' => 'pending',
+                            'catatan' => 'Diunggah mandiri oleh pemohon saat pengajuan sewa > 5 tahun',
+                        ]);
+                    }
+                }
+
+                // Jalankan countdown 5 hari kerja pada baris yang sudah terkunci
+                if ($lockedAsset->isMultiUnit()) {
+                    foreach ($lockedUnits as $lockedUnit) {
+                        if ($lockedUnit->status_ketersediaan === 'tersedia' || ! $lockedUnit->booking_deadline_at) {
+                            $lockedUnit->startBookingCountdown();
+                        }
+                    }
+                } elseif ($lockedAsset->status_ketersediaan === 'tersedia' || ! $lockedAsset->booking_deadline_at) {
+                    // Peminat pertama pada aset reguler: tetapkan deadline penutupan (5 hari kerja s.d. 23:59 WIB)
+                    $openedAt = now();
+                    $lockedAsset->update([
+                        'status_ketersediaan' => 'proses_booking',
+                        'booking_opened_at' => $lockedAsset->booking_opened_at ?? $openedAt,
+                        'booking_deadline_at' => Asset::calculateBookingDeadline($openedAt),
+                    ]);
+                }
+
+                return ['booking' => $booking];
+            }, 3);
+        } catch (\Throwable $e) {
+            if ($proposalPath) {
+                Storage::disk('local')->delete($proposalPath);
             }
+
+            throw $e;
         }
+
+        if (isset($outcome['error'])) {
+            if ($proposalPath) {
+                Storage::disk('local')->delete($proposalPath);
+            }
+
+            return back()->withInput()->with('error', $outcome['error']);
+        }
+
+        $booking = $outcome['booking'];
 
         return redirect()->route('booking.status', $booking->kode_booking)
             ->with('success', "Permohonan booking berhasil dikirim! Kode Booking Anda adalah {$booking->kode_booking}. Petugas UPTD Pengamanan dan Pemanfaatan Aset akan segera menghubungi nomor WhatsApp Anda.");
+    }
+
+    /**
+     * Alasan permohonan tidak dapat diterima (aset/unit tersewa atau jendela minat ditutup), atau null jika terbuka.
+     *
+     * @param  Collection<int, AssetUnit>  $units
+     */
+    private function bookingAvailabilityError(Asset $asset, $units): ?string
+    {
+        if ($asset->status_ketersediaan === 'tersewa') {
+            return 'Maaf, aset ini sedang dalam masa sewa aktif.';
+        }
+
+        if ($asset->isMultiUnit()) {
+            foreach ($units as $unit) {
+                if ($unit->status_ketersediaan === 'tersewa') {
+                    return "Unit {$unit->nomor_unit} telah berstatus tersewa aktif.";
+                }
+                if ($unit->isBookingClosed()) {
+                    return "Masa pendaftaran minat untuk Unit {$unit->nomor_unit} telah berakhir.";
+                }
+            }
+
+            return null;
+        }
+
+        if ($asset->isBookingClosed()) {
+            return 'Mohon maaf, batas waktu pendaftaran minat (5 hari kerja) untuk aset ini telah ditutup.';
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<int, int>  $unitIds
+     */
+    private function findExistingActiveBooking(Asset $asset, array $unitIds, $user, ?string $inputEmail): ?Booking
+    {
+        $query = Booking::where('asset_id', $asset->id)
+            ->where(function ($q) use ($user, $inputEmail) {
+                if ($user) {
+                    $q->where('user_id', $user->id)
+                        ->orWhere('email', $user->email);
+                }
+                if (filled($inputEmail)) {
+                    $q->orWhere('email', $inputEmail);
+                }
+            })
+            ->whereNotIn('status', ['rejected', 'expired', 'cancelled']);
+
+        if ($asset->isMultiUnit() && ! empty($unitIds)) {
+            $query->where(function ($q) use ($unitIds) {
+                $q->whereIn('asset_unit_id', $unitIds);
+                foreach ($unitIds as $uid) {
+                    $q->orWhereJsonContains('selected_unit_ids', (int) $uid);
+                }
+            });
+        }
+
+        return $query->first();
+    }
+
+    private function duplicateBookingMessage(Booking $existingBooking): string
+    {
+        return "Anda telah mengajukan minat untuk objek/unit ini dengan Kode Booking {$existingBooking->kode_booking}. Setiap pemohon hanya dapat mengajukan 1 kali (dibatasi 1 permohonan aktif per unit).";
     }
 
     public function myBookings(Request $request)
@@ -214,6 +292,9 @@ class BookingController extends Controller
                 });
         })
             ->with(['asset'])
+            ->withCount([
+                'documents as revision_documents_count' => fn ($query) => $query->where('status_verifikasi', 'revision'),
+            ])
             ->latest('tanggal_booking')
             ->get();
 
@@ -292,9 +373,6 @@ class BookingController extends Controller
             [
                 'step' => 6,
                 'title' => 'Penandatanganan PKS & Sewa Aktif',
-            ->withCount([
-                'documents as revision_documents_count' => fn ($query) => $query->where('status_verifikasi', 'revision'),
-            ])
                 'desc' => 'Penyetoran PAD ke Kasda dan penandatanganan Perjanjian Kerjasama Sewa',
                 'completed' => ($booking->status === 'contract_signed'),
                 'active' => ($booking->status === 'contract_signed'),
@@ -563,29 +641,41 @@ class BookingController extends Controller
         ]);
 
         $terminKe = (int) $validated['termin_ke'];
-        $existing = BookingPayment::where('booking_id', $booking->id)
-            ->where('termin_ke', $terminKe)
-            ->first();
 
-        if ($existing && $existing->status_pembayaran === 'lunas') {
-            return back()->with('success', "Setoran Termin ke-{$terminKe} sudah diverifikasi lunas.");
+        $earlyResponse = DB::transaction(function () use ($booking, $terminKe) {
+            // Kunci baris booking agar klik ganda tidak membuat/menimpa permintaan secara bersamaan.
+            Booking::whereKey($booking->id)->lockForUpdate()->first();
+
+            $existing = BookingPayment::where('booking_id', $booking->id)
+                ->where('termin_ke', $terminKe)
+                ->first();
+
+            if ($existing && $existing->status_pembayaran === 'lunas') {
+                return back()->with('success', "Setoran Termin ke-{$terminKe} sudah diverifikasi lunas.");
+            }
+
+            if ($existing && $existing->hasIssuedPaymentCode()) {
+                return back()->with('success', "Kode pembayaran Termin ke-{$terminKe} sudah diterbitkan oleh Admin UPTD.");
+            }
+
+            BookingPayment::updateOrCreate(
+                [
+                    'booking_id' => $booking->id,
+                    'termin_ke' => $terminKe,
+                ],
+                [
+                    'tahun_ke' => 'Tahun ke-'.$terminKe,
+                    'status_pembayaran' => 'kode_diminta',
+                    'kode_diminta_at' => now(),
+                ]
+            );
+
+            return null;
+        });
+
+        if ($earlyResponse) {
+            return $earlyResponse;
         }
-
-        if ($existing && $existing->hasIssuedPaymentCode()) {
-            return back()->with('success', "Kode pembayaran Termin ke-{$terminKe} sudah diterbitkan oleh Admin UPTD.");
-        }
-
-        BookingPayment::updateOrCreate(
-            [
-                'booking_id' => $booking->id,
-                'termin_ke' => $terminKe,
-            ],
-            [
-                'tahun_ke' => 'Tahun ke-'.$terminKe,
-                'status_pembayaran' => 'kode_diminta',
-                'kode_diminta_at' => now(),
-            ]
-        );
 
         return back()->with('success', "Permintaan kode pembayaran Termin ke-{$terminKe} berhasil dikirim ke Admin UPTD BPKAD Jabar.");
     }
@@ -614,6 +704,10 @@ class BookingController extends Controller
         $existingPayment = BookingPayment::where('booking_id', $booking->id)
             ->where('termin_ke', $terminKe)
             ->first();
+
+        if ($existingPayment && $existingPayment->status_pembayaran === 'lunas') {
+            return back()->with('error', "Setoran Termin ke-{$terminKe} sudah diverifikasi lunas dan tidak dapat diunggah ulang.");
+        }
 
         if ($terminKe >= 2 && (! $existingPayment || (! $existingPayment->hasIssuedPaymentCode() && ! in_array($existingPayment->status_pembayaran, ['kode_terbit', 'pending_verifikasi', 'ditolak'], true)))) {
             return back()->with('error', "Silakan klik \"Minta Kode Pembayaran\" untuk Termin ke-{$terminKe} dan tunggu Admin UPTD mengunggah kode bayar terlebih dahulu.");

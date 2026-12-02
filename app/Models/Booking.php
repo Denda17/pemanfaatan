@@ -2,11 +2,19 @@
 
 namespace App\Models;
 
+use App\Notifications\BookingStatusChangedNotification;
+use App\Notifications\BookingSubmittedNotification;
+use App\Notifications\NewBookingAdminNotification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 class Booking extends Model
 {
@@ -43,6 +51,11 @@ class Booking extends Model
         'beauty_contest_berita_acara_path',
     ];
 
+    /**
+     * Alasan perubahan status yang ikut dicatat pada riwayat (tidak disimpan sebagai kolom booking).
+     */
+    public ?string $statusChangeReason = null;
+
     protected $casts = [
         'durasi_sewa_tahun' => 'integer',
         'selected_unit_ids' => 'array',
@@ -51,6 +64,42 @@ class Booking extends Model
         'beauty_contest_scheduled_at' => 'datetime',
         'is_beauty_contest_winner' => 'boolean',
     ];
+
+    /**
+     * Transisi status yang diizinkan bagi petugas (admin). Perpindahan ke 'beauty_contest' dan penetapan
+     * pemenang dilakukan sistem/aksi khusus, bukan lewat pemilih status manual.
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const ADMIN_STATUS_TRANSITIONS = [
+        'pending' => ['contacted', 'document_review', 'rejected', 'expired'],
+        'contacted' => ['document_review', 'rejected', 'expired'],
+        'document_review' => ['field_survey', 'approved', 'rejected', 'expired'],
+        'beauty_contest' => ['rejected'],
+        'field_survey' => ['document_review', 'approved', 'rejected'],
+        'approved' => ['contract_signed', 'rejected'],
+        'contract_signed' => [],
+        'rejected' => [],
+        'expired' => [],
+        'cancelled' => [],
+    ];
+
+    /**
+     * Status tujuan yang boleh dipilih petugas dari status saat ini.
+     *
+     * @return array<int, string>
+     */
+    public function allowedAdminStatusTargets(): array
+    {
+        return self::ADMIN_STATUS_TRANSITIONS[$this->getOriginal('status') ?? $this->status] ?? [];
+    }
+
+    public function canAdminTransitionTo(string $newStatus): bool
+    {
+        $current = $this->getOriginal('status') ?? $this->status;
+
+        return $newStatus === $current || in_array($newStatus, $this->allowedAdminStatusTargets(), true);
+    }
 
     protected static function booted()
     {
@@ -78,9 +127,210 @@ class Booking extends Model
             }
         });
 
+        static::created(function ($booking) {
+            $booking->recordStatusHistory(null, $booking->status);
+            $booking->notifyApplicantAndAdmins();
+        });
+
+        static::updated(function ($booking) {
+            if ($booking->wasChanged('status')) {
+                $booking->recordStatusHistory($booking->getOriginal('status'), $booking->status);
+            }
+
+            if ($booking->wasChanged('status') && filled($booking->email)) {
+                Notification::route('mail', [$booking->email => $booking->nama_pemohon])
+                    ->notify(new BookingStatusChangedNotification($booking));
+            }
+        });
+
         static::deleted(function ($booking) {
             $booking->asset?->syncBookingStatus();
             $booking->syncUnitStatuses();
+        });
+    }
+
+    /**
+     * Buat booking dengan kode unik. Bila kode bentrok (permintaan bersamaan), coba ulang dengan kode baru.
+     * Setiap percobaan memakai transaksi bersarang (savepoint) agar transaksi luar tetap valid di PostgreSQL.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function createWithUniqueCode(array $attributes, int $maxAttempts = 15): self
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return DB::transaction(fn () => static::create($attributes));
+            } catch (UniqueConstraintViolationException $e) {
+                if ($attempt >= $maxAttempts || ! str_contains($e->getMessage(), 'kode_booking')) {
+                    throw $e;
+                }
+
+                usleep(random_int(5_000, 40_000));
+            }
+        }
+    }
+
+    /**
+     * Kirim konfirmasi ke pemohon dan pemberitahuan permohonan baru ke admin aktif.
+     */
+    public function notifyApplicantAndAdmins(): void
+    {
+        if (filled($this->email)) {
+            Notification::route('mail', [$this->email => $this->nama_pemohon])
+                ->notify(new BookingSubmittedNotification($this));
+        }
+
+        $admins = User::query()->where('role', 'admin')->where('is_active', true)->get();
+
+        if ($admins->isNotEmpty()) {
+            Notification::send($admins, new NewBookingAdminNotification($this));
+        }
+    }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(BookingStatusHistory::class)->latest('id');
+    }
+
+    /**
+     * Catat perubahan status beserta pelaku dan alasannya (audit trail).
+     */
+    public function recordStatusHistory(?string $from, string $to): void
+    {
+        $actor = Auth::user();
+
+        BookingStatusHistory::create([
+            'booking_id' => $this->id,
+            'from_status' => $from,
+            'to_status' => $to,
+            'user_id' => $actor?->id,
+            'source' => $actor === null ? 'sistem' : ($actor->isAdmin() ? 'petugas' : 'pemohon'),
+            'reason' => $this->statusChangeReason,
+        ]);
+
+        $this->statusChangeReason = null;
+    }
+
+    /**
+     * Permohonan aktif lain yang bersinggungan dengan objek/unit permohonan ini.
+     */
+    private function overlappingActiveBookings(): Builder
+    {
+        $unitIds = collect($this->selected_unit_ids ?? [])->map(fn ($id) => (int) $id)->all();
+
+        $query = static::query()
+            ->where('asset_id', $this->asset_id)
+            ->where('id', '!=', $this->id)
+            ->whereNotIn('status', ['rejected', 'expired', 'cancelled']);
+
+        if (! empty($unitIds)) {
+            $query->where(function ($q) use ($unitIds) {
+                $q->whereIn('asset_unit_id', $unitIds);
+                foreach ($unitIds as $uid) {
+                    $q->orWhereJsonContains('selected_unit_ids', $uid)
+                        ->orWhereJsonContains('selected_unit_ids', (string) $uid);
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Alasan permohonan yang ditolak belum boleh dipulihkan, atau null bila boleh.
+     */
+    public function restoreBlockReason(): ?string
+    {
+        if ($this->status !== 'rejected') {
+            return 'Hanya permohonan berstatus Ditolak yang dapat dipulihkan.';
+        }
+
+        if ($this->beauty_contest_status === 'completed' && ! $this->is_beauty_contest_winner) {
+            return 'Permohonan ini tidak terpilih dalam seleksi beauty contest dan tidak dapat dipulihkan.';
+        }
+
+        $asset = $this->asset;
+        if (! $asset || $asset->status_ketersediaan === 'tersewa') {
+            return 'Objek ini sedang dalam masa sewa aktif.';
+        }
+
+        if ($asset->isMultiUnit()) {
+            foreach ($this->selected_units as $unit) {
+                if ($unit->status_ketersediaan === 'tersewa') {
+                    return "Unit {$unit->nomor_unit} telah berstatus tersewa aktif.";
+                }
+                if ($unit->isBookingClosed()) {
+                    return "Masa pendaftaran minat untuk Unit {$unit->nomor_unit} telah berakhir.";
+                }
+            }
+        } elseif ($asset->isBookingClosed()) {
+            return 'Batas waktu pendaftaran minat (5 hari kerja) untuk objek ini telah ditutup.';
+        }
+
+        $others = $this->overlappingActiveBookings()->get();
+
+        if ($others->contains(fn (Booking $b) => $b->is_beauty_contest_winner || in_array($b->status, ['beauty_contest', 'field_survey', 'approved', 'contract_signed'], true))) {
+            return 'Pemohon lain pada objek ini sudah masuk tahap seleksi/persetujuan, sehingga permohonan ini tidak dapat dipulihkan.';
+        }
+
+        $sameApplicant = $others->first(fn (Booking $b) => ($this->user_id && $b->user_id === $this->user_id)
+            || (filled($this->email) && $b->email === $this->email));
+        if ($sameApplicant) {
+            return "Pemohon telah memiliki pengajuan aktif lain pada objek ini ({$sameApplicant->kode_booking}).";
+        }
+
+        return null;
+    }
+
+    /**
+     * Pulihkan permohonan yang ditolak ke tahap verifikasi berkas dengan alasan tercatat.
+     *
+     * Hanya Kepala UPTD yang berwenang memulihkan penolakan.
+     *
+     * @throws \DomainException bila pemulihan tidak diizinkan
+     */
+    public function restoreFromRejection(User $actor, string $reason): void
+    {
+        if (! $actor->isKepalaUptd()) {
+            throw new \DomainException('Hanya Kepala UPTD yang berwenang memulihkan permohonan yang ditolak.');
+        }
+
+        DB::transaction(function () use ($reason) {
+            // Urutan kunci: aset, unit (terurut), lalu booking.
+            $asset = Asset::whereKey($this->asset_id)->lockForUpdate()->firstOrFail();
+            $unitIds = collect($this->selected_unit_ids ?? [])->map(fn ($id) => (int) $id)->sort()->values()->all();
+            $units = ! empty($unitIds)
+                ? AssetUnit::where('asset_id', $asset->id)->whereIn('id', $unitIds)->orderBy('id')->lockForUpdate()->get()
+                : collect();
+
+            $this->refresh();
+
+            if ($blocked = $this->restoreBlockReason()) {
+                throw new \DomainException($blocked);
+            }
+
+            // Jendela minat yang sempat ditutup (tidak ada peminat aktif) dibuka kembali dengan hitung mundur baru.
+            if ($asset->isMultiUnit()) {
+                foreach ($units as $unit) {
+                    if ($unit->status_ketersediaan === 'tersedia' || ! $unit->booking_deadline_at) {
+                        $unit->startBookingCountdown();
+                    }
+                }
+            } elseif ($asset->status_ketersediaan === 'tersedia' || ! $asset->booking_deadline_at) {
+                $openedAt = now();
+                $asset->update([
+                    'status_ketersediaan' => 'proses_booking',
+                    'booking_opened_at' => $asset->booking_opened_at ?? $openedAt,
+                    'booking_deadline_at' => Asset::calculateBookingDeadline($openedAt),
+                ]);
+            }
+
+            $this->statusChangeReason = $reason;
+            $this->update([
+                'status' => 'document_review',
+                'alasan_penolakan' => null,
+                'catatan_admin' => trim(($this->catatan_admin ? $this->catatan_admin."\n" : '').now()->format('d/m/Y H:i').': Permohonan dipulihkan. Alasan: '.$reason),
+            ]);
         });
     }
 
@@ -568,6 +818,13 @@ class Booking extends Model
      */
     public function awardBeautyContestWinner(?string $beritaAcaraPath = null, ?string $catatanAdmin = null): void
     {
+        DB::transaction(function () use ($beritaAcaraPath, $catatanAdmin) {
+            $this->awardBeautyContestWinnerWithinTransaction($beritaAcaraPath, $catatanAdmin);
+        });
+    }
+
+    private function awardBeautyContestWinnerWithinTransaction(?string $beritaAcaraPath, ?string $catatanAdmin): void
+    {
         $this->update([
             'status' => 'document_review',
             'is_beauty_contest_winner' => true,
@@ -616,6 +873,21 @@ class Booking extends Model
             return;
         }
 
+        DB::transaction(function () use ($asset) {
+            // Kunci baris aset lalu cek ulang: proses lain mungkin sudah mengevaluasi (cegah email/status ganda).
+            $locked = Asset::whereKey($asset->id)->lockForUpdate()->first();
+
+            if (! $locked || ! $locked->booking_deadline_at || now()->lte($locked->booking_deadline_at)) {
+                return;
+            }
+
+            static::evaluateLockedAsset($locked);
+            $asset->setRawAttributes($locked->getAttributes(), true);
+        });
+    }
+
+    private static function evaluateLockedAsset(Asset $asset): void
+    {
         $activeBookings = $asset->bookings()
             ->whereNotIn('status', ['rejected', 'expired', 'cancelled', 'contract_signed'])
             ->get();
@@ -675,6 +947,22 @@ class Booking extends Model
             return;
         }
 
+        DB::transaction(function () use ($unit) {
+            // Urutan kunci: aset induk dahulu, lalu unit.
+            Asset::whereKey($unit->asset_id)->lockForUpdate()->first();
+            $locked = AssetUnit::whereKey($unit->id)->lockForUpdate()->first();
+
+            if (! $locked || ! $locked->booking_deadline_at || now()->lte($locked->booking_deadline_at)) {
+                return;
+            }
+
+            static::evaluateLockedUnit($locked);
+            $unit->setRawAttributes($locked->getAttributes(), true);
+        });
+    }
+
+    private static function evaluateLockedUnit(AssetUnit $unit): void
+    {
         $unitBookings = static::where(function ($q) use ($unit) {
             $q->where('asset_unit_id', $unit->id)
                 ->orWhereJsonContains('selected_unit_ids', $unit->id)

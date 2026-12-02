@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Notifications\PaymentActionRequiredAdminNotification;
+use App\Notifications\PaymentStatusChangedNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Notification;
 
 class BookingPayment extends Model
 {
@@ -43,6 +46,43 @@ class BookingPayment extends Model
         'kode_diterbitkan_at' => 'datetime',
         'verified_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::created(fn (BookingPayment $payment) => $payment->sendStatusNotifications());
+
+        static::updated(function (BookingPayment $payment) {
+            if ($payment->wasChanged('status_pembayaran')) {
+                $payment->sendStatusNotifications();
+            }
+        });
+    }
+
+    /**
+     * Kirim email sesuai status pembayaran: pemohon untuk kode terbit/lunas/ditolak, admin untuk permintaan kode/bukti bayar.
+     */
+    public function sendStatusNotifications(): void
+    {
+        $this->loadMissing('booking.asset');
+        $booking = $this->booking;
+
+        if (! $booking) {
+            return;
+        }
+
+        if (in_array($this->status_pembayaran, ['kode_terbit', 'lunas', 'ditolak'], true) && filled($booking->email)) {
+            Notification::route('mail', [$booking->email => $booking->nama_pemohon])
+                ->notify(new PaymentStatusChangedNotification($this));
+        }
+
+        if (in_array($this->status_pembayaran, ['kode_diminta', 'pending_verifikasi'], true)) {
+            $admins = User::query()->where('role', 'admin')->where('is_active', true)->get();
+
+            if ($admins->isNotEmpty()) {
+                Notification::send($admins, new PaymentActionRequiredAdminNotification($this));
+            }
+        }
+    }
 
     public function booking(): BelongsTo
     {

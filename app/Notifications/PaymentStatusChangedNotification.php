@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Models\BookingPayment;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+
+class PaymentStatusChangedNotification extends Notification implements ShouldQueue
+{
+    use Queueable;
+
+    public function __construct(public BookingPayment $payment) {}
+
+    /**
+     * @return array<int, string>
+     */
+    public function via(object $notifiable): array
+    {
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $booking = $this->payment->booking;
+        $termin = "Termin ke-{$this->payment->termin_ke}";
+
+        $line = match ($this->payment->status_pembayaran) {
+            'kode_terbit' => "Kode bayar untuk {$termin} telah terbit. Silakan lakukan pembayaran dan unggah bukti setor.",
+            'lunas' => "Pembayaran {$termin} telah diverifikasi dan dinyatakan lunas.",
+            'ditolak' => "Bukti pembayaran {$termin} perlu diperbaiki. Silakan periksa catatan petugas dan unggah ulang.",
+            default => "Status pembayaran {$termin} diperbarui: {$this->payment->status_label}.",
+        };
+
+        return (new MailMessage)
+            ->subject("Pembayaran {$termin} - {$this->payment->status_label}")
+            ->greeting("Yth. {$booking->nama_pemohon},")
+            ->line($line)
+            ->line("Kode permohonan: **{$booking->kode_booking}**")
+            ->action('Lihat Status Pembayaran', route('booking.status', $booking->kode_booking));
+    }
+}
