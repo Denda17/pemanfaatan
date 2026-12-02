@@ -1,44 +1,22 @@
-FROM php:8.4-fpm
+FROM monev_aset-app:latest
 
-RUN apt-get update && apt-get install -y \
-    libpq-dev \
-    libzip-dev \
-    unzip \
-    git \
-    curl \
-    libpng-dev \
-    libjpeg-dev \
-    libfreetype6-dev \
-    libwebp-dev \
-    libonig-dev \
-    libxml2-dev \
+USER root
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libicu-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install \
-    pdo_pgsql \
-    pgsql \
-    zip \
-    bcmath \
-    gd \
-    mbstring \
-    exif \
-    pcntl \
-    intl \
-    opcache \
+    && docker-php-ext-install -j$(nproc) intl \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
-
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www
 
 COPY . /var/www
 
-RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache 2>/dev/null || true \
-    && chmod -R 775 /var/www/storage /var/www/bootstrap/cache 2>/dev/null || true
-
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache 2>/dev/null || true \
+    && chmod -R 777 /var/www/storage /var/www/bootstrap/cache 2>/dev/null || true
 
 EXPOSE 9000
 

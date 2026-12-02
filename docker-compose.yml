@@ -1,12 +1,16 @@
 services:
   app:
-    image: monev-aset-app:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bmd_pemanfaatan_app:latest
     container_name: bmd_pemanfaatan_app
     restart: unless-stopped
     working_dir: /var/www
     volumes:
       - .:/var/www
       - ./storage:/var/www/storage
+      - ./docker/php/custom.ini:/usr/local/etc/php/conf.d/zz-custom.ini
     depends_on:
       postgres:
         condition: service_healthy
@@ -19,11 +23,14 @@ services:
     restart: unless-stopped
     ports:
       - "8082:80"
+      - "127.0.0.1:25432:5432"
     volumes:
       - .:/var/www
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
     depends_on:
       - app
+      - postgres
     networks:
       - bmd-network
 
@@ -36,8 +43,6 @@ services:
       POSTGRES_USER: bmd_user
       POSTGRES_PASSWORD: bmd_password
       POSTGRES_INITDB_ARGS: "--locale=en_US.UTF-8"
-    ports:
-      - "25432:5432"
     volumes:
       - bmd_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -45,6 +50,42 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - bmd-network
+
+  scheduler:
+    image: bmd_pemanfaatan_app:latest
+    pull_policy: never
+    container_name: bmd_pemanfaatan_scheduler
+    restart: unless-stopped
+    user: www-data
+    working_dir: /var/www
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - .:/var/www
+      - ./storage:/var/www/storage
+      - ./docker/php/custom.ini:/usr/local/etc/php/conf.d/zz-custom.ini
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - bmd-network
+
+  queue:
+    image: bmd_pemanfaatan_app:latest
+    pull_policy: never
+    container_name: bmd_pemanfaatan_queue
+    restart: unless-stopped
+    user: www-data
+    working_dir: /var/www
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    volumes:
+      - .:/var/www
+      - ./storage:/var/www/storage
+      - ./docker/php/custom.ini:/usr/local/etc/php/conf.d/zz-custom.ini
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - bmd-network
 
