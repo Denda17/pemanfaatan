@@ -292,6 +292,9 @@ class BookingController extends Controller
             [
                 'step' => 6,
                 'title' => 'Penandatanganan PKS & Sewa Aktif',
+            ->withCount([
+                'documents as revision_documents_count' => fn ($query) => $query->where('status_verifikasi', 'revision'),
+            ])
                 'desc' => 'Penyetoran PAD ke Kasda dan penandatanganan Perjanjian Kerjasama Sewa',
                 'completed' => ($booking->status === 'contract_signed'),
                 'active' => ($booking->status === 'contract_signed'),

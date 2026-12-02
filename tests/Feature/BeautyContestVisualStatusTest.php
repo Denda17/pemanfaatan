@@ -53,6 +53,12 @@ class BeautyContestVisualStatusTest extends TestCase
         // Tidak boleh menampilkan banner kedaluwarsa 5 hari kerja
         $response->assertDontSee('Masa Tenggang Pengunggahan Berkas Telah Berakhir');
         $response->assertDontSee('Batas Waktu 5 Hari Kerja Terlewati');
+
+        // Di halaman Pengajuan Saya (/pengajuan-saya) juga harus muncul badge pemenang
+        $this->actingAs($winner, 'web')
+            ->get(route('booking.my'))
+            ->assertOk()
+            ->assertSee('Pemenang Beauty Contest');
     }
 
     public function test_loser_status_page_displays_dedicated_notice_banner_and_explanation(): void
@@ -99,5 +105,13 @@ class BeautyContestVisualStatusTest extends TestCase
         // Tidak boleh menampilkan banner kedaluwarsa 5 hari kerja
         $response->assertDontSee('Masa Tenggang Pengunggahan Berkas Telah Berakhir');
         $response->assertDontSee('Batas Waktu 5 Hari Kerja Terlewati');
+
+        // Di halaman Pengajuan Saya (/pengajuan-saya) juga harus muncul badge & pemberitahuan
+        $this->actingAs($loser, 'web')
+            ->get(route('booking.my'))
+            ->assertOk()
+            ->assertSee('Tidak Terpilih (Beauty Contest)')
+            ->assertSee('Pemberitahuan Hasil Beauty Contest:')
+            ->assertSee('Tidak terpilih dalam seleksi Beauty Contest');
     }
 }

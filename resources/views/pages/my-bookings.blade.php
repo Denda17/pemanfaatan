@@ -90,6 +90,7 @@
                         'rejected' => 'bg-rose-50 text-rose-800 border-rose-200',
                     ];
                     $badgeStyle = $badgeColors[$item->status] ?? 'bg-gray-100 text-gray-700 border-gray-200';
+                    $isBeautyContestLoser = ($item->status === 'rejected' && ($item->beauty_contest_status === 'completed' || str_contains($item->alasan_penolakan ?? '', 'Beauty Contest') || str_contains($item->catatan_admin ?? '', 'Beauty Contest')));
                 @endphp
 
                 <div class="bg-white rounded-3xl p-5 sm:p-6 border border-gray-200/90 shadow-md shadow-gray-200/40 hover:shadow-lg hover:border-emerald-200 transition flex flex-col md:flex-row md:items-center justify-between gap-6 group">
@@ -149,6 +150,13 @@
                             <p class="text-xs text-gray-600 mt-2 line-clamp-1 italic font-normal">
                                 Peruntukan: "{{ $item->rencana_peruntukan }}"
                             </p>
+
+                            @if($isBeautyContestLoser)
+                                <div class="mt-2.5 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-[11px] leading-relaxed">
+                                    <strong class="font-extrabold">Pemberitahuan Hasil Beauty Contest:</strong>
+                                    <span>{{ $item->alasan_penolakan ?: 'Permohonan Anda belum terpilih sebagai mitra pada seleksi terbuka.' }}</span>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -162,6 +170,22 @@
                                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-extrabold bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs">
                                     <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                                     <span data-countdown-deadline="{{ $item->asset->booking_deadline_iso }}">Sisa {{ $item->asset->remaining_booking_time }}</span>
+                                </span>
+                            @endif
+                            @if($item->is_beauty_contest_winner)
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs">
+                                    <span>🏆 Pemenang Beauty Contest</span>
+                                </span>
+                            @elseif($isBeautyContestLoser)
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-extrabold bg-rose-100 text-rose-900 border border-rose-300 shadow-2xs">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                                    <span>Tidak Terpilih (Beauty Contest)</span>
+                                </span>
+                            @endif
+                            @if(($item->revision_documents_count ?? 0) > 0)
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-extrabold bg-rose-50 text-rose-800 border border-rose-300 shadow-2xs">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse"></span>
+                                    <span>Perlu Revisi ({{ $item->revision_documents_count }} Berkas)</span>
                                 </span>
                             @endif
                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-extrabold border {{ $compPct === 100 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200' }}">

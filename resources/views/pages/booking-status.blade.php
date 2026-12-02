@@ -85,7 +85,40 @@
 
     @php
         $isBeautyContestLoser = ($booking->status === 'rejected' && ($booking->beauty_contest_status === 'completed' || str_contains($booking->alasan_penolakan ?? '', 'Beauty Contest') || str_contains($booking->catatan_admin ?? '', 'Beauty Contest')));
+        $revisionDocs = $booking->documents->where('status_verifikasi', 'revision')->values();
+        $revisionCount = $revisionDocs->count();
     @endphp
+
+    @if($revisionCount > 0)
+        <div class="mb-6 p-5 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-950 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="text-sm font-black text-rose-950">Peringatan: {{ $revisionCount }} Berkas Memerlukan Revisi</h3>
+                            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-rose-600 text-white">
+                                {{ $revisionCount }} Perlu Diperbaiki
+                            </span>
+                        </div>
+                        <p class="text-xs text-rose-900 mt-1 leading-relaxed">
+                            Tim Verifikator UPTD BPKAD Jabar meminta perbaikan pada <strong>{{ $revisionCount }} dokumen</strong> berikut. Silakan klik dokumen di bawah untuk mengunggah ulang berkas perbaikan:
+                        </p>
+                        <div class="mt-2.5 flex flex-wrap gap-2">
+                            @foreach($revisionDocs as $revDoc)
+                                <a href="#requirement-{{ $revDoc->requirement?->kode }}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white hover:bg-rose-100 border border-rose-300 text-[11px] font-bold text-rose-900 transition">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                                    <span>{{ $revDoc->requirement?->nama_persyaratan ?? 'Dokumen' }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- 1. RUANG KHUSUS: PEMENANG BEAUTY CONTEST / MITRA TERPILIH (DITERIMA) --}}
     @if($booking->is_beauty_contest_winner)
@@ -1033,7 +1066,7 @@
                                         </div>
                                     </div>
                                 </div>
-                            @elseif($hasRevision && $isRevision)
+                            @elseif(!$isBatchMode && $hasRevision && $isRevision)
                                 <form action="{{ route('booking.upload-dokumen', $booking->kode_booking) }}" method="POST" enctype="multipart/form-data" class="mt-3.5 pt-3 border-t border-rose-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                                     @csrf
                                     <input type="hidden" name="booking_requirement_id" value="{{ $req->id }}">
@@ -1045,7 +1078,7 @@
                                         <span>Unggah Berkas Perbaikan</span>
                                     </button>
                                 </form>
-                            @elseif($req->kode === 'REQ_BUKTI_BAYAR' && $canUpload && !$isVerified)
+                            @elseif(!$isBatchMode && $req->kode === 'REQ_BUKTI_BAYAR' && $canUpload && !$isVerified)
                                 <form action="{{ route('booking.upload-dokumen', $booking->kode_booking) }}" method="POST" enctype="multipart/form-data" class="mt-3.5 pt-3 border-t border-gray-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                                     @csrf
                                     <input type="hidden" name="booking_requirement_id" value="{{ $req->id }}">

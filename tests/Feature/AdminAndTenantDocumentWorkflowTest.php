@@ -269,4 +269,57 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
         $response->assertSee('BA_Negosiasi_Kesepakatan_2026.pdf');
         $response->assertSee('Lihat Berkas Scan');
     }
+
+    public function test_applicant_sees_revision_warning_and_count_when_documents_need_revision(): void
+    {
+        $asset = $this->createAsset('AST-REV-WARN');
+        $user = User::factory()->create(['role' => 'peminat']);
+
+        $booking = Booking::create([
+            'kode_booking' => 'BK-REV-WARN-001',
+            'asset_id' => $asset->id,
+            'user_id' => $user->id,
+            'nama_pemohon' => 'Pemohon Revisi',
+            'nomor_whatsapp' => '081234567890',
+            'jenis_pemohon' => 'perorangan',
+            'rencana_peruntukan' => 'Toko Retail',
+            'durasi_sewa_tahun' => 1,
+            'skema_pembayaran' => 'sekaligus',
+            'status' => 'document_review',
+            'tanggal_booking' => now(),
+        ]);
+
+        $reqKtp = BookingRequirement::where('kode', 'REQ_KTP')->firstOrFail();
+        $reqNpwp = BookingRequirement::where('kode', 'REQ_NPWP')->firstOrFail();
+
+        BookingDocument::create([
+            'booking_id' => $booking->id,
+            'booking_requirement_id' => $reqKtp->id,
+            'file_path' => 'booking-documents/ktp.pdf',
+            'file_name' => 'ktp.pdf',
+            'status_verifikasi' => 'revision',
+            'catatan' => 'Scan KTP buram.',
+        ]);
+
+        BookingDocument::create([
+            'booking_id' => $booking->id,
+            'booking_requirement_id' => $reqNpwp->id,
+            'file_path' => 'booking-documents/npwp.pdf',
+            'file_name' => 'npwp.pdf',
+            'status_verifikasi' => 'revision',
+            'catatan' => 'NPWP terpotong.',
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->get(route('booking.status', $booking->kode_booking))
+            ->assertOk()
+            ->assertSee('Peringatan: 2 Berkas Memerlukan Revisi')
+            ->assertSee($reqKtp->nama_persyaratan)
+            ->assertSee($reqNpwp->nama_persyaratan);
+
+        $this->actingAs($user, 'web')
+            ->get(route('booking.my'))
+            ->assertOk()
+            ->assertSee('Perlu Revisi (2 Berkas)');
+    }
 }
