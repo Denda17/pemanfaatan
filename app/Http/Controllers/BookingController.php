@@ -350,17 +350,7 @@ class BookingController extends Controller
         // Otorisasi: hanya pemilik permohonan atau admin yang dapat melihat status
         abort_unless($user?->can('view', $booking), 403, 'Anda tidak memiliki hak akses untuk melihat permohonan ini.');
 
-        // Evaluasi otomatis jika batas waktu telah berakhir
-        if ($booking->asset?->isMultiUnit()) {
-            foreach ($booking->selected_units as $unit) {
-                Booking::evaluateDeadlineForUnit($unit);
-            }
-        } else {
-            Booking::evaluateDeadlineForAsset($booking->asset);
-        }
-
-        $booking->refresh();
-
+        // Evaluasi tenggat dijalankan terjadwal (bmd:check-booking-deadlines), bukan lewat GET.
         // 6 Tahapan Proses Permohonan Pemanfaatan BMD
         $steps = [
             [
