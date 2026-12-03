@@ -35,7 +35,7 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                 </div>
                 <div>
-                    <h4 class="font-extrabold text-emerald-950 mb-0.5">Pendaftaran Akun Berhasil!</h4>
+                    <h4 class="font-extrabold text-emerald-950 mb-0.5">Berhasil</h4>
                     <p class="text-emerald-800 font-medium leading-relaxed">
                         {{ session('success') }}
                     </p>
@@ -89,6 +89,7 @@
                         <label for="password" class="block text-xs font-extrabold uppercase tracking-wider text-gray-700">
                             Kata Sandi
                         </label>
+                        <a href="{{ route('password.request') }}" class="text-[11px] font-extrabold text-emerald-700 hover:text-emerald-800 hover:underline">Lupa kata sandi?</a>
                     </div>
                     <input type="password" id="password" name="password" required placeholder="Masukkan kata sandi" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
                 </div>

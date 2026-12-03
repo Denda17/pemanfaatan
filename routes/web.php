@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AssetCatalogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingDocumentAccessController;
 use App\Http\Controllers\HomeController;
@@ -20,6 +21,17 @@ Route::post('/masuk', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('login.submit');
 Route::post('/keluar', [AuthController::class, 'logout'])->name('logout');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/lupa-kata-sandi', [PasswordResetController::class, 'showForgot'])->name('password.request');
+    Route::post('/lupa-kata-sandi', [PasswordResetController::class, 'sendLink'])
+        ->middleware('throttle:password-reset')
+        ->name('password.email');
+    Route::get('/atur-ulang-kata-sandi/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post('/atur-ulang-kata-sandi', [PasswordResetController::class, 'reset'])
+        ->middleware('throttle:password-reset')
+        ->name('password.update');
+});
 
 Route::get('/katalog', [AssetCatalogController::class, 'index'])->name('catalog.index');
 Route::get('/aset-siap-sewa', [AssetCatalogController::class, 'siapSewa'])->name('catalog.siap-sewa');
