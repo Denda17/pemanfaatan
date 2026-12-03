@@ -120,6 +120,7 @@ class MarketplaceAndBookingTest extends TestCase
 
     public function test_booking_more_than_five_years_requires_business_proposal(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
         $asset = Asset::where('status_ketersediaan', 'tersedia')->where('tipe_aset', 'tunggal')->first() ?? Asset::where('tipe_aset', 'tunggal')->first() ?? Asset::first();
@@ -768,10 +769,18 @@ class MarketplaceAndBookingTest extends TestCase
 
         $adminPernyataanRes = $this->actingAs($admin, 'web')->get('/status-booking/'.$booking->kode_booking.'/surat-pernyataan');
         $adminPernyataanRes->assertStatus(200);
+
+        // Kirim isi respons seperti peramban agar berkas sementara berisi data pemohon terhapus.
+        foreach ([$downloadRes, $rawRes, $adminRes] as $response) {
+            $response->streamedContent();
+        }
+        $tempDir = storage_path('app/temp-documents');
+        $this->assertSame([], glob($tempDir.'/*'.$booking->kode_booking.'_*.docx'));
     }
 
     public function test_applicant_can_upload_scanned_documents_and_status_becomes_pending(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
         $asset = Asset::first();
@@ -812,6 +821,7 @@ class MarketplaceAndBookingTest extends TestCase
 
     public function test_completeness_percentage_and_document_checklists_adapt_to_applicant_type_and_duration(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
         $asset = Asset::first();
@@ -894,6 +904,7 @@ class MarketplaceAndBookingTest extends TestCase
 
     public function test_gradual_termin_payments_and_dynamic_pad_label(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
         $asset = Asset::first();

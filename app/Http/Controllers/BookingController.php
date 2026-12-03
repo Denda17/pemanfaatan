@@ -437,14 +437,30 @@ class BookingController extends Controller
         if ($request->query('mode') === 'raw') {
             $generatedRaw = SuratPermohonanService::generateRaw($booking);
 
-            return response()->download($generatedRaw, 'DRAFT_Surat_Permohonan_Sewa_BMD_2026.docx');
+            return $this->downloadGeneratedLetter($generatedRaw, 'DRAFT_Surat_Permohonan_Sewa_BMD_2026.docx');
         }
 
         // Mode auto-fill (otomatis terisi)
         $generatedFile = SuratPermohonanService::generate($booking);
         $fileName = 'Surat_Permohonan_Sewa_'.preg_replace('/[^A-Za-z0-9_-]/', '_', $booking->kode_booking).'.docx';
 
-        return response()->download($generatedFile, $fileName);
+        return $this->downloadGeneratedLetter($generatedFile, $fileName);
+    }
+
+    /**
+     * Kirim surat hasil generate lalu hapus berkas sementaranya: isinya data pemohon dan tidak boleh menumpuk.
+     * Hanya berkas di folder sementara yang dihapus; bila generator mengembalikan templat asli, templat dibiarkan.
+     */
+    private function downloadGeneratedLetter(string $path, string $downloadName): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $response = response()->download($path, $downloadName);
+        $tempDir = realpath(storage_path('app/temp-documents'));
+
+        if ($tempDir && str_starts_with((string) realpath($path), $tempDir.DIRECTORY_SEPARATOR)) {
+            $response->deleteFileAfterSend(true);
+        }
+
+        return $response;
     }
 
     public function downloadSuratPernyataan(Request $request, string $kode)

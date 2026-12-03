@@ -6,6 +6,7 @@ use App\Models\Booking;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use ZipArchive;
 
 class SuratPermohonanService
@@ -129,7 +130,7 @@ class SuratPermohonanService
             mkdir($tempDir, 0755, true);
         }
 
-        $outputPath = $tempDir.'/Surat_Permohonan_'.preg_replace('/[^A-Za-z0-9_-]/', '_', $booking->kode_booking).'.docx';
+        $outputPath = $tempDir.'/Surat_Permohonan_'.preg_replace('/[^A-Za-z0-9_-]/', '_', $booking->kode_booking).'_'.Str::random(8).'.docx';
         copy($templatePath, $outputPath);
 
         $zip = new ZipArchive;
@@ -349,7 +350,7 @@ class SuratPermohonanService
             mkdir($tempDir, 0755, true);
         }
 
-        $outputPath = $tempDir.'/DRAFT_Surat_Permohonan_'.preg_replace('/[^A-Za-z0-9_-]/', '_', $booking->kode_booking).'.docx';
+        $outputPath = $tempDir.'/DRAFT_Surat_Permohonan_'.preg_replace('/[^A-Za-z0-9_-]/', '_', $booking->kode_booking).'_'.Str::random(8).'.docx';
         copy($templatePath, $outputPath);
 
         $zip = new ZipArchive;

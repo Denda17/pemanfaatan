@@ -331,7 +331,7 @@ class PartialLeaseCapacityTest extends TestCase
     {
         $asset = $this->partialAsset();
         Asset::query()->update(['is_featured' => false]); // beranda hanya memuat 6 aset unggulan; dibatalkan oleh transaksi tes
-        $asset->update(['is_featured' => true]);
+        Asset::whereKey($asset->id)->update(['is_featured' => true]); // lewat query: pabrik bisa mengisi true sehingga update() model tidak menulis apa pun
         $beforeTersewa = $this->get(route('home'))->viewData('totalTersewa');
 
         $this->assertNull($asset->fresh()->partial_lease_label);

@@ -16,6 +16,30 @@ class SuratPermohonanPerihalTest extends TestCase
 {
     use DatabaseTransactions;
 
+    /** @var array<int, string> */
+    private array $generatedFiles = [];
+
+    protected function tearDown(): void
+    {
+        foreach ($this->generatedFiles as $path) {
+            if (str_contains($path, 'temp-documents') && file_exists($path)) {
+                unlink($path);
+            }
+        }
+
+        parent::tearDown();
+    }
+
+    /**
+     * Catat berkas sementara hasil generate agar dihapus setelah tes (templat asli tidak pernah dihapus).
+     */
+    private function track(string $path): string
+    {
+        $this->generatedFiles[] = $path;
+
+        return $path;
+    }
+
     private function getDocxParagraph(string $filePath, int $index): string
     {
         $zip = new ZipArchive;
@@ -63,7 +87,7 @@ class SuratPermohonanPerihalTest extends TestCase
         $this->assertEquals('Tanah', SuratPermohonanService::getJenisObjekSewa($booking));
 
         // Test Auto-Fill DOCX
-        $outputPath = SuratPermohonanService::generate($booking);
+        $outputPath = $this->track(SuratPermohonanService::generate($booking));
         $perihalText = $this->getDocxParagraph($outputPath, 26);
         $bodyText = $this->getDocxParagraph($outputPath, 40);
 
@@ -73,7 +97,7 @@ class SuratPermohonanPerihalTest extends TestCase
         $this->assertStringNotContainsString('dan bangunan 0 m2', $bodyText);
 
         // Test Raw Template DOCX
-        $rawPath = SuratPermohonanService::generateRaw($booking);
+        $rawPath = $this->track(SuratPermohonanService::generateRaw($booking));
         $rawPerihalText = $this->getDocxParagraph($rawPath, 26);
         $this->assertEquals('Permohonan Sewa Tanah Milik Pemerintah Provinsi Jawa Barat', $rawPerihalText);
     }
@@ -111,7 +135,7 @@ class SuratPermohonanPerihalTest extends TestCase
         $this->assertEquals('Tanah dan Bangunan', SuratPermohonanService::getJenisObjekSewa($booking));
 
         // Test Auto-Fill DOCX
-        $outputPath = SuratPermohonanService::generate($booking);
+        $outputPath = $this->track(SuratPermohonanService::generate($booking));
         $perihalText = $this->getDocxParagraph($outputPath, 26);
         $bodyText = $this->getDocxParagraph($outputPath, 40);
 
@@ -120,7 +144,7 @@ class SuratPermohonanPerihalTest extends TestCase
         $this->assertStringContainsString('dengan luas tanah 250 m2 (Dua Ratus Lima Puluh meter persegi) dan bangunan 400 m2 (Empat Ratus meter persegi)', $bodyText);
 
         // Test Raw Template DOCX
-        $rawPath = SuratPermohonanService::generateRaw($booking);
+        $rawPath = $this->track(SuratPermohonanService::generateRaw($booking));
         $rawPerihalText = $this->getDocxParagraph($rawPath, 26);
         $this->assertEquals('Permohonan Sewa Tanah dan Bangunan Milik Pemerintah Provinsi Jawa Barat', $rawPerihalText);
     }
@@ -165,5 +189,11 @@ class SuratPermohonanPerihalTest extends TestCase
         ]));
         $rawResponse->assertStatus(200);
         $rawResponse->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+
+        // Berkas sementara berisi data pemohon: harus terhapus setelah isinya dikirim ke pemohon.
+        $this->assertStringStartsWith('PK', $response->streamedContent());
+        $this->assertStringStartsWith('PK', $rawResponse->streamedContent());
+        $tempDir = storage_path('app/temp-documents');
+        $this->assertSame([], glob($tempDir.'/*'.$booking->kode_booking.'_*.docx'));
     }
 }
