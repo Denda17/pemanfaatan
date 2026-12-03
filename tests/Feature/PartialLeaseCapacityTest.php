@@ -327,6 +327,31 @@ class PartialLeaseCapacityTest extends TestCase
         $other->fresh()->sendToBeautyContest([$approved->id], 'Uji alasan panjang.');
     }
 
+    public function test_catalog_and_home_show_the_remaining_area_and_count_partly_rented_assets(): void
+    {
+        $asset = $this->partialAsset();
+        Asset::query()->update(['is_featured' => false]); // beranda hanya memuat 6 aset unggulan; dibatalkan oleh transaksi tes
+        $asset->update(['is_featured' => true]);
+        $beforeTersewa = $this->get(route('home'))->viewData('totalTersewa');
+
+        $this->assertNull($asset->fresh()->partial_lease_label);
+        $this->get(route('catalog.index'))->assertDontSee('Sebagian disewa');
+
+        $this->sign($this->booking($asset, 400, 'approved'));
+
+        $this->assertSame('Sebagian disewa · sisa 600 m²', $asset->fresh()->partial_lease_label);
+        $this->get(route('catalog.index'))->assertOk()->assertSee('Sebagian disewa · sisa 600 m²');
+
+        $home = $this->get(route('home'))->assertOk();
+        $home->assertSee('Sebagian disewa · sisa 600 m²');
+        $this->assertSame($beforeTersewa + 1, $home->viewData('totalTersewa'));
+
+        // Setelah seluruh luas disewa, aset dihitung sekali sebagai tersewa dan label sisa hilang.
+        $this->sign($this->booking($asset, 600, 'approved'));
+        $this->assertNull($asset->fresh()->partial_lease_label);
+        $this->assertSame($beforeTersewa + 1, $this->get(route('home'))->viewData('totalTersewa'));
+    }
+
     public function test_area_returns_when_a_partial_lease_expires(): void
     {
         $asset = $this->partialAsset();

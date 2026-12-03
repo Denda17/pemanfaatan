@@ -75,6 +75,7 @@ class AssetCatalogController extends Controller
                 $isBookingOpen = $item->isBookingOpen();
                 $isAdministrative = $item->isAdministrativeProcess();
                 $statusLabel = match (true) {
+                    $item->status_ketersediaan === 'tersedia' && $item->partial_lease_label => 'Tersedia · '.$item->partial_lease_label,
                     $item->status_ketersediaan === 'tersedia' => 'Tersedia Disewa',
                     $item->status_ketersediaan === 'proses_booking' && $isBookingOpen => 'Minat Terbuka ('.($item->remaining_booking_time ?? 'Batas 5 Hari').')',
                     $item->status_ketersediaan === 'proses_booking' && $isAdministrative => 'Proses Administrasi',
@@ -100,6 +101,7 @@ class AssetCatalogController extends Controller
                     'status_ketersediaan' => $item->status_ketersediaan,
                     'status' => $item->status_ketersediaan,
                     'status_label' => $statusLabel,
+                    'partial_lease_label' => $item->partial_lease_label,
                     'is_booking_open' => $isBookingOpen,
                     'remaining_booking_time' => $item->remaining_booking_time,
                     'latitude' => (float) $item->latitude,

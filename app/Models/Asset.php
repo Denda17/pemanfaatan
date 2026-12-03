@@ -292,6 +292,43 @@ class Asset extends Model implements HasMedia
         return max(0.0, $this->maxPartialArea() - $this->committedArea($exceptBookingId));
     }
 
+    /**
+     * Sisa luas (m²) objek sewa sebagian yang sebagiannya sudah disewa lewat PKS, atau null bila tidak relevan.
+     * Dipakai untuk label katalog/beranda; query hanya jalan untuk aset yang ditandai menerima sewa sebagian.
+     */
+    public function partialLeaseRemainingArea(): ?float
+    {
+        if (! $this->terima_sewa_sebagian || ! $this->acceptsPartialLease() || $this->committedArea() <= 0) {
+            return null;
+        }
+
+        $remaining = $this->remainingArea();
+
+        return $remaining > 0 ? $remaining : null;
+    }
+
+    /**
+     * Label singkat sisa luas, mis. "Sebagian disewa · sisa 600 m²", atau null.
+     */
+    public function getPartialLeaseLabelAttribute(): ?string
+    {
+        $remaining = $this->partialLeaseRemainingArea();
+
+        return $remaining === null
+            ? null
+            : 'Sebagian disewa · sisa '.rtrim(rtrim(number_format($remaining, 2, ',', '.'), '0'), ',').' m²';
+    }
+
+    /**
+     * Objek sewa sebagian yang sebagian luasnya sedang disewa tetapi masih bersisa (status tetap tersedia/proses).
+     */
+    public function scopeSebagianDisewa($query)
+    {
+        return $query->where('terima_sewa_sebagian', true)
+            ->where('status_ketersediaan', '!=', 'tersewa')
+            ->whereHas('bookings', fn ($q) => $q->leaseNotEnded()->where('status', 'contract_signed'));
+    }
+
     public function isMultiUnit(): bool
     {
         if ($this->tipe_aset === 'kompleks_multi_unit') {

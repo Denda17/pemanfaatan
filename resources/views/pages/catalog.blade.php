@@ -311,6 +311,10 @@
                                     <span class="font-extrabold text-gray-900">{{ $asset->luas_bangunan ? number_format($asset->luas_bangunan, 0, ',', '.') . ' m²' : '-' }}</span>
                                 </div>
                             </div>
+                            @if($asset->partial_lease_label)
+                            <p class="mt-2.5 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5">{{ $asset->partial_lease_label }}</p>
+                        @endif
+
                         </div>
 
                         <!-- Buttons Action -->

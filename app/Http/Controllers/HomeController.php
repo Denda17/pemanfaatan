@@ -22,7 +22,7 @@ class HomeController extends Controller
 
         $totalAssets = Asset::count();
         $totalTersedia = Asset::siapSewa()->count();
-        $totalTersewa = Asset::where('status_ketersediaan', 'tersewa')->count();
+        $totalTersewa = Asset::where('status_ketersediaan', 'tersewa')->count() + Asset::sebagianDisewa()->count();
         $totalPad = AssetPemanfaatan::sum('besaran_sewa_tahunan');
 
         $regencies = Asset::select('kabupaten_kota')
