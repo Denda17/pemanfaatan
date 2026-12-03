@@ -93,6 +93,7 @@ class LeaseExpiryReleaseTest extends TestCase
 
         $asset = $booking->asset->fresh();
         $this->assertSame('selesai', $booking->contract->fresh()->status_perpanjangan);
+        $this->assertSame('berakhir', $booking->contract->fresh()->kategori_status);
         $this->assertSame('tersedia', $asset->status_ketersediaan);
         $this->assertNull($asset->booking_deadline_at);
 
@@ -145,6 +146,74 @@ class LeaseExpiryReleaseTest extends TestCase
 
         $this->assertSame('tersedia', $expiring->fresh()->status_ketersediaan);
         $this->assertSame('tersewa', $running->fresh()->status_ketersediaan);
+    }
+
+    public function test_a_freed_unit_can_be_booked_while_another_unit_of_the_same_complex_is_still_rented(): void
+    {
+        $asset = Asset::factory()->create(['tipe_aset' => 'kompleks_multi_unit', 'status_ketersediaan' => 'proses_booking']);
+        [$expiring, $running] = collect([1, 2])->map(fn (int $n) => AssetUnit::create([
+            'asset_id' => $asset->id,
+            'nomor_unit' => 'T'.$n,
+            'blok' => 'T',
+            'kategori_zona' => 'basic',
+            'kategori_label' => 'Basic',
+            'tarif_tahunan' => 1000000,
+            'status_ketersediaan' => 'proses_booking',
+        ]))->all();
+
+        $this->signedBooking('2024-01-15', ['asset_id' => $asset->id, 'asset_unit_id' => $expiring->id, 'selected_unit_ids' => [$expiring->id]]);
+        $this->signedBooking(now()->toDateString(), ['asset_id' => $asset->id, 'asset_unit_id' => $running->id, 'selected_unit_ids' => [$running->id]], User::factory()->create(['role' => 'peminat']));
+        $this->assertSame('tersewa', $asset->fresh()->status_ketersediaan, 'Induk tersewa hanya bila seluruh unit tersewa.');
+
+        Artisan::call('bmd:check-expiring-leases');
+        $this->assertSame('tersedia', $expiring->fresh()->status_ketersediaan);
+        $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan);
+
+        $newcomer = User::factory()->create(['role' => 'peminat']);
+        $this->actingAs($newcomer)
+            ->post(route('booking.store', $asset->slug), [
+                'tipe_pemohon' => 'perorangan',
+                'nama_pemohon' => 'Penyewa Baru',
+                'nomor_whatsapp' => '081200000001',
+                'rencana_peruntukan' => 'Kios minuman',
+                'durasi_sewa_tahun' => 1,
+                'skema_pembayaran' => 'sekaligus',
+                'selected_units' => [$expiring->id],
+            ])->assertSessionMissing('error');
+
+        $this->assertSame(1, Booking::where('user_id', $newcomer->id)->count());
+    }
+
+    public function test_a_still_available_unit_can_be_booked_while_another_unit_of_the_complex_is_rented(): void
+    {
+        $asset = Asset::factory()->create(['tipe_aset' => 'kompleks_multi_unit', 'status_ketersediaan' => 'proses_booking']);
+        [$rented, $free] = collect([1, 2])->map(fn (int $n) => AssetUnit::create([
+            'asset_id' => $asset->id,
+            'nomor_unit' => 'U'.$n,
+            'blok' => 'U',
+            'kategori_zona' => 'basic',
+            'kategori_label' => 'Basic',
+            'tarif_tahunan' => 1000000,
+            'status_ketersediaan' => $n === 1 ? 'proses_booking' : 'tersedia',
+        ]))->all();
+
+        $this->signedBooking(now()->toDateString(), ['asset_id' => $asset->id, 'asset_unit_id' => $rented->id, 'selected_unit_ids' => [$rented->id]]);
+        $this->assertSame('tersewa', $rented->fresh()->status_ketersediaan);
+        $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan, 'Induk tetap terbuka selama masih ada unit kosong.');
+
+        $newcomer = User::factory()->create(['role' => 'peminat']);
+        $this->actingAs($newcomer)
+            ->post(route('booking.store', $asset->slug), [
+                'tipe_pemohon' => 'perorangan',
+                'nama_pemohon' => 'Penyewa Baru',
+                'nomor_whatsapp' => '081200000001',
+                'rencana_peruntukan' => 'Kios minuman',
+                'durasi_sewa_tahun' => 1,
+                'skema_pembayaran' => 'sekaligus',
+                'selected_units' => [$free->id],
+            ])->assertSessionMissing('error');
+
+        $this->assertSame(1, Booking::where('user_id', $newcomer->id)->count());
     }
 
     public function test_former_tenant_can_apply_again_after_the_lease_ended(): void

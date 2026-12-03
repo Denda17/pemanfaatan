@@ -444,6 +444,10 @@ class Asset extends Model implements HasMedia
      */
     public function syncBookingStatus(): void
     {
+        if ($this->syncStatusFromUnits()) {
+            return;
+        }
+
         $hasContract = $this->bookings()->leaseNotEnded()->where('status', 'contract_signed')->exists();
         if ($hasContract) {
             $this->update(['status_ketersediaan' => 'tersewa']);
@@ -473,6 +477,35 @@ class Asset extends Model implements HasMedia
         }
 
         $this->update($updates);
+    }
+
+    /**
+     * Kompleks multi-unit: status induk diturunkan dari unitnya agar unit yang masih kosong tetap dapat dipesan.
+     * Induk baru tersewa bila seluruh unit tersewa, tersedia bila masih ada unit kosong, selebihnya dalam proses.
+     * Status unit harus sudah disinkronkan lebih dulu.
+     *
+     * @return bool true bila aset multi-unit dan statusnya telah diperbarui
+     */
+    private function syncStatusFromUnits(): bool
+    {
+        if (! $this->isMultiUnit()) {
+            return false;
+        }
+
+        $statuses = $this->units()->pluck('status_ketersediaan');
+        if ($statuses->isEmpty()) {
+            return false;
+        }
+
+        if ($statuses->every(fn (string $status): bool => $status === 'tersewa')) {
+            $this->update(['status_ketersediaan' => 'tersewa']);
+        } elseif ($statuses->contains('tersedia')) {
+            $this->update(['status_ketersediaan' => 'tersedia', 'booking_opened_at' => null, 'booking_deadline_at' => null]);
+        } else {
+            $this->update(['status_ketersediaan' => 'proses_booking']);
+        }
+
+        return true;
     }
 
     /**

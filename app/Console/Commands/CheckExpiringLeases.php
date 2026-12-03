@@ -56,7 +56,13 @@ class CheckExpiringLeases extends Command
                     $this->warn("[-] Kontrak Selesai: ID #{$item->id} ({$item->nama_mitra}) berakhir pada {$endDate->format('d/m/Y')}");
                     if (! $isDryRun) {
                         $item->update(['status_perpanjangan' => 'selesai']);
-                        $item->booking?->syncUnitStatuses();
+                        if ($item->booking_id) {
+                            // Kontrak hasil aplikasi: unit lalu induk dihitung ulang dari booking yang masih berjalan,
+                            // termasuk bila kontrak lain pada aset/kompleks yang sama masih aktif.
+                            $item->update(['kategori_status' => 'berakhir']);
+                            $item->booking->syncUnitStatuses();
+                            $item->asset?->syncBookingStatus();
+                        }
                     }
                     $countExpired++;
 
@@ -69,16 +75,12 @@ class CheckExpiringLeases extends Command
 
                     if ($activeLeasesCount === 0 && $item->asset && $item->asset->status_ketersediaan !== 'tersedia') {
                         $this->info("    -> Mengembalikan aset '{$item->asset->nama_objek}' ke status TERSEDIA.");
-                        if (! $isDryRun) {
-                            if ($item->booking_id) {
-                                $item->asset->syncBookingStatus();
-                            } else {
-                                $item->asset->update([
-                                    'status_ketersediaan' => 'tersedia',
-                                    'booking_opened_at' => null,
-                                    'booking_deadline_at' => null,
-                                ]);
-                            }
+                        if (! $isDryRun && ! $item->booking_id) {
+                            $item->asset->update([
+                                'status_ketersediaan' => 'tersedia',
+                                'booking_opened_at' => null,
+                                'booking_deadline_at' => null,
+                            ]);
                         }
                         $countFreedAssets++;
                     }

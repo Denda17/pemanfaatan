@@ -127,8 +127,8 @@ class Booking extends Model
 
         static::saved(function ($booking) {
             if ($booking->wasChanged('status')) {
-                $booking->asset?->syncBookingStatus();
                 $booking->syncUnitStatuses();
+                $booking->asset?->syncBookingStatus();
 
                 if ($booking->status === 'contract_signed') {
                     app(ContractIssuanceService::class)->issueFromBooking($booking);
@@ -153,8 +153,8 @@ class Booking extends Model
         });
 
         static::deleted(function ($booking) {
-            $booking->asset?->syncBookingStatus();
             $booking->syncUnitStatuses();
+            $booking->asset?->syncBookingStatus();
         });
     }
 
