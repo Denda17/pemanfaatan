@@ -193,7 +193,7 @@ class BeautyContestFullFlowTest extends TestCase
             Notification::assertSentOnDemand(
                 BookingStatusChangedNotification::class,
                 fn (BookingStatusChangedNotification $notification, array $channels, object $notifiable): bool => $notification->booking->is($booking)
-                    && $notification->booking->status === $finalStatus
+                    && $notification->status === $finalStatus
                     && array_key_exists($booking->email, $notifiable->routes['mail'])
             );
         }

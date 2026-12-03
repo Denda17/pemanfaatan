@@ -12,7 +12,22 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
 {
     use Queueable;
 
-    public function __construct(public Booking $booking) {}
+    /** Status, label, alasan, dan batas PKS dipotret saat kejadian: email antrean dirender belakangan. */
+    public string $status;
+
+    public string $statusLabel;
+
+    public ?string $rejectionReason;
+
+    public ?string $signingDeadlineText;
+
+    public function __construct(public Booking $booking)
+    {
+        $this->status = (string) $booking->status;
+        $this->statusLabel = (string) $booking->status_label;
+        $this->rejectionReason = $booking->alasan_penolakan;
+        $this->signingDeadlineText = $booking->signingDeadline()?->locale('id')->translatedFormat('j F Y');
+    }
 
     /**
      * @return array<int, string>
@@ -27,13 +42,13 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
         $booking = $this->booking;
 
         $message = (new MailMessage)
-            ->subject("Status Permohonan {$booking->kode_booking}: {$booking->status_label}")
+            ->subject("Status Permohonan {$booking->kode_booking}: {$this->statusLabel}")
             ->greeting("Yth. {$booking->nama_pemohon},")
-            ->line("Status permohonan **{$booking->kode_booking}** untuk aset **{$booking->asset?->nama_objek}** kini: **{$booking->status_label}**.")
+            ->line("Status permohonan **{$booking->kode_booking}** untuk aset **{$booking->asset?->nama_objek}** kini: **{$this->statusLabel}**.")
             ->line($this->explanation());
 
-        if (in_array($booking->status, ['rejected', 'expired', 'cancelled'], true) && filled($booking->alasan_penolakan)) {
-            $message->line("Keterangan: {$booking->alasan_penolakan}");
+        if (in_array($this->status, ['rejected', 'expired', 'cancelled'], true) && filled($this->rejectionReason)) {
+            $message->line("Keterangan: {$this->rejectionReason}");
         }
 
         return $message->action('Lihat Status Permohonan', route('booking.status', $booking->kode_booking));
@@ -41,17 +56,16 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
 
     private function approvedExplanation(): string
     {
-        $deadline = $this->booking->signingDeadline();
         $text = 'Keputusan Gubernur telah terbit. Lunasi uang sewa dan bukti setor akan diverifikasi petugas sebelum PKS ditandatangani.';
 
-        return $deadline
-            ? $text.' Batas penandatanganan PKS: '.$deadline->locale('id')->translatedFormat('j F Y').'.'
+        return $this->signingDeadlineText
+            ? $text.' Batas penandatanganan PKS: '.$this->signingDeadlineText.'.'
             : $text;
     }
 
     private function explanation(): string
     {
-        return match ($this->booking->status) {
+        return match ($this->status) {
             'document_review' => 'Dokumen Anda sedang diverifikasi oleh petugas. Periksa apakah ada berkas yang perlu direvisi.',
             'beauty_contest' => 'Permohonan Anda masuk tahap seleksi (beauty contest). Pantau jadwal dan informasi lokasi pada halaman status.',
             'field_survey' => 'Petugas akan melakukan peninjauan lapangan. Pantau informasi lanjutan pada halaman status.',

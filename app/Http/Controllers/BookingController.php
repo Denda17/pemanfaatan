@@ -577,6 +577,10 @@ class BookingController extends Controller
             ]);
         }
 
+        if ($uploadedCount > 0) {
+            $booking->notifyAdminsDocumentsSubmitted("mengirim {$uploadedCount} berkas persyaratan");
+        }
+
         return redirect()->route('booking.status', $booking->kode_booking)
             ->with('success', "Seluruh ({$uploadedCount}) berkas persyaratan berhasil dikirim secara lengkap satu paket! Tim Verifikator UPTD BPKAD Jawa Barat akan segera menelaah berkas Anda.");
     }
@@ -636,6 +640,9 @@ class BookingController extends Controller
                 ? BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->value('file_path')
                 : null,
         ];
+
+        $previousVerification = BookingDocument::where('booking_id', $booking->id)->where('booking_requirement_id', $requirement->id)->value('status_verifikasi');
+        $wasComplete = $booking->getCompletenessStats()['is_complete'];
 
         $blockedMessage = DB::transaction(function () use ($booking, $requirement, $path, $file) {
             // Kunci baris dokumen lalu cek ulang: admin mungkin baru saja memverifikasinya.
@@ -697,6 +704,16 @@ class BookingController extends Controller
         }
 
         $this->discardReplacedFiles($previousPaths);
+
+        // Bukti bayar termin sudah memberi tahu petugas lewat notifikasi pembayaran.
+        $paymentAlreadyNotified = $requirement->kode === 'REQ_BUKTI_BAYAR' && $booking->skema_pembayaran === 'bertahap';
+        if (! $paymentAlreadyNotified) {
+            if ($previousVerification === 'revision') {
+                $booking->notifyAdminsDocumentsSubmitted('mengunggah ulang berkas revisi "'.$requirement->nama_persyaratan.'"');
+            } elseif (! $wasComplete && $booking->fresh()->getCompletenessStats()['is_complete']) {
+                $booking->notifyAdminsDocumentsSubmitted('melengkapi seluruh berkas persyaratan');
+            }
+        }
 
         return back()->with('success', 'Dokumen "'.$requirement->nama_persyaratan.'" berhasil diunggah dan sedang menunggu verifikasi Tim UPTD BPKAD Jabar.');
     }

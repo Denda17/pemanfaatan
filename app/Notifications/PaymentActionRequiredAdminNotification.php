@@ -13,7 +13,16 @@ class PaymentActionRequiredAdminNotification extends Notification implements Sho
 {
     use Queueable;
 
-    public function __construct(public BookingPayment $payment) {}
+    /** Status pembayaran dipotret saat kejadian: email antrean dirender belakangan. */
+    public string $paymentStatus;
+
+    public string $paymentStatusLabel;
+
+    public function __construct(public BookingPayment $payment)
+    {
+        $this->paymentStatus = (string) $payment->status_pembayaran;
+        $this->paymentStatusLabel = (string) $payment->status_label;
+    }
 
     /**
      * @return array<int, string>
@@ -28,7 +37,7 @@ class PaymentActionRequiredAdminNotification extends Notification implements Sho
         $booking = $this->payment->booking;
         $termin = "Termin ke-{$this->payment->termin_ke}";
 
-        $task = $this->payment->status_pembayaran === 'kode_diminta'
+        $task = $this->paymentStatus === 'kode_diminta'
             ? "Pemohon meminta kode bayar untuk {$termin}. Mohon terbitkan kode pembayaran."
             : "Pemohon mengunggah bukti bayar {$termin}. Mohon diverifikasi.";
 

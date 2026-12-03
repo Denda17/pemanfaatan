@@ -12,7 +12,16 @@ class PaymentStatusChangedNotification extends Notification implements ShouldQue
 {
     use Queueable;
 
-    public function __construct(public BookingPayment $payment) {}
+    /** Status pembayaran dipotret saat kejadian: email antrean dirender belakangan. */
+    public string $paymentStatus;
+
+    public string $paymentStatusLabel;
+
+    public function __construct(public BookingPayment $payment)
+    {
+        $this->paymentStatus = (string) $payment->status_pembayaran;
+        $this->paymentStatusLabel = (string) $payment->status_label;
+    }
 
     /**
      * @return array<int, string>
@@ -27,15 +36,15 @@ class PaymentStatusChangedNotification extends Notification implements ShouldQue
         $booking = $this->payment->booking;
         $termin = "Termin ke-{$this->payment->termin_ke}";
 
-        $line = match ($this->payment->status_pembayaran) {
+        $line = match ($this->paymentStatus) {
             'kode_terbit' => "Kode bayar untuk {$termin} telah terbit. Silakan lakukan pembayaran dan unggah bukti setor.",
             'lunas' => "Pembayaran {$termin} telah diverifikasi dan dinyatakan lunas.",
             'ditolak' => "Bukti pembayaran {$termin} perlu diperbaiki. Silakan periksa catatan petugas dan unggah ulang.",
-            default => "Status pembayaran {$termin} diperbarui: {$this->payment->status_label}.",
+            default => "Status pembayaran {$termin} diperbarui: {$this->paymentStatusLabel}.",
         };
 
         return (new MailMessage)
-            ->subject("Pembayaran {$termin} - {$this->payment->status_label}")
+            ->subject("Pembayaran {$termin} - {$this->paymentStatusLabel}")
             ->greeting("Yth. {$booking->nama_pemohon},")
             ->line($line)
             ->line("Kode permohonan: **{$booking->kode_booking}**")

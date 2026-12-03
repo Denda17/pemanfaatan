@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\ApplicantDocumentsSubmittedAdminNotification;
 use App\Notifications\BookingStatusChangedNotification;
 use App\Notifications\BookingSubmittedNotification;
 use App\Notifications\NewBookingAdminNotification;
@@ -193,6 +194,18 @@ class Booking extends Model
 
         if ($admins->isNotEmpty()) {
             Notification::send($admins, new NewBookingAdminNotification($this));
+        }
+    }
+
+    /**
+     * Beri tahu petugas aktif bahwa pemohon melengkapi atau memperbaiki berkas (menunggu verifikasi).
+     */
+    public function notifyAdminsDocumentsSubmitted(string $summary): void
+    {
+        $admins = User::query()->where('role', 'admin')->where('is_active', true)->get();
+
+        if ($admins->isNotEmpty()) {
+            Notification::send($admins, new ApplicantDocumentsSubmittedAdminNotification($this, $summary));
         }
     }
 
