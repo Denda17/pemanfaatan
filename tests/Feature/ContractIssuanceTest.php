@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\BookingResource\Pages\EditBooking;
+use App\Filament\Resources\BookingResource\RelationManagers\DocumentsRelationManager;
 use App\Models\Asset;
 use App\Models\AssetPemanfaatan;
 use App\Models\Booking;
@@ -139,6 +140,46 @@ class ContractIssuanceTest extends TestCase
         $this->assertSame('approved', $booking->fresh()->status);
         $this->assertStringContainsString('Nomor dan tanggal penandatanganan PKS', (string) $booking->fresh()->transitionBlockReason('contract_signed'));
         $this->assertSame(0, AssetPemanfaatan::where('booking_id', $booking->id)->count());
+    }
+
+    public function test_admin_records_the_pks_through_the_documents_panel_and_signing_then_issues_the_lease(): void
+    {
+        $booking = $this->signableBooking();
+        $booking->documents()->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))->delete();
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $pksId = BookingRequirement::where('kode', 'REQ_PERJANJIAN_SEWA')->firstOrFail()->id;
+
+        $panel = fn () => Livewire::actingAs($admin)->test(DocumentsRelationManager::class, [
+            'ownerRecord' => $booking,
+            'pageClass' => EditBooking::class,
+        ]);
+
+        $panel()->callTableAction('create', data: ['booking_requirement_id' => $pksId, 'status_verifikasi' => 'verified'])
+            ->assertHasTableActionErrors(['nomor_dokumen' => 'required', 'tanggal_dokumen' => 'required']);
+
+        $panel()->callTableAction('create', data: [
+            'booking_requirement_id' => $pksId,
+            'nomor_dokumen' => '045/PKS/2026',
+            'tanggal_dokumen' => '2026-12-01',
+            'status_verifikasi' => 'verified',
+        ])->assertHasNoTableActionErrors();
+
+        $this->sign($booking);
+
+        $this->assertSame('contract_signed', $booking->fresh()->status);
+        $this->assertSame('045/PKS/2026', AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail()->nomor_perjanjian);
+    }
+
+    public function test_pages_render_with_an_issued_lease_whose_tariff_is_still_empty(): void
+    {
+        $booking = $this->signableBooking();
+        $this->sign($booking);
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        $this->get(route('catalog.show', $booking->asset->slug))->assertOk();
+        Livewire::actingAs($admin)->test(\App\Filament\Resources\AssetPemanfaatanResource\Pages\ListAssetPemanfaatans::class)->assertSuccessful();
+        Livewire::actingAs($admin)->test(\App\Filament\Widgets\RekapPemanfaatanTableWidget::class)->assertSuccessful();
+        Livewire::actingAs($admin)->test(\App\Filament\Widgets\StatsOverviewWidget::class)->assertSuccessful();
     }
 
     public function test_business_applicant_uses_company_name_and_partial_lease_is_described(): void

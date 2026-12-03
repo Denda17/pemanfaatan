@@ -27,6 +27,21 @@ class DocumentsRelationManager extends RelationManager
             && BookingRequirement::whereKey($requirementId)->where('kode', 'REQ_KEPUTUSAN_GUBERNUR')->exists();
     }
 
+    private function isPksRequirement(mixed $requirementId): bool
+    {
+        return filled($requirementId)
+            && BookingRequirement::whereKey($requirementId)->where('kode', 'REQ_PERJANJIAN_SEWA')->exists();
+    }
+
+    /**
+     * Keputusan Gubernur dan PKS wajib bernomor dan bertanggal: tanggalnya menjadi dasar batas 3 bulan
+     * dan masa sewa yang dipantau.
+     */
+    private function requiresNumberAndDate(mixed $requirementId): bool
+    {
+        return $this->isKepgubRequirement($requirementId) || $this->isPksRequirement($requirementId);
+    }
+
     public function form(Form $form): Form
     {
         return $form
@@ -59,8 +74,8 @@ class DocumentsRelationManager extends RelationManager
                     ->required()
                     ->live()
                     ->afterStateUpdated(function ($state, Forms\Set $set): void {
-                        // Tanggal Keputusan Gubernur adalah tanggal penandatanganan, bukan tanggal unggah.
-                        if ($this->isKepgubRequirement($state)) {
+                        // Tanggal Keputusan Gubernur dan PKS adalah tanggal penandatanganan, bukan tanggal unggah.
+                        if ($this->requiresNumberAndDate($state)) {
                             $set('tanggal_dokumen', null);
                         }
                     })
@@ -83,6 +98,10 @@ class DocumentsRelationManager extends RelationManager
                             return 'Hasil tahap Persetujuan Gubernur. Isi nomor dan TANGGAL PENANDATANGANAN sesuai Keputusan Gubernur (bukan tanggal diterima UPTD): tanggal ini memulai batas 3 bulan penandatanganan PKS.';
                         }
 
+                        if ($req->kode === 'REQ_PERJANJIAN_SEWA') {
+                            return 'Isi nomor dan TANGGAL PENANDATANGANAN PKS: tanggal ini menjadi awal masa sewa dan dasar pemantauan jatuh tempo kontrak.';
+                        }
+
                         if ($req->kode === 'REQ_ADDENDUM_PKS') {
                             return 'Opsional: Dapat diinput lebih dari satu kali untuk dokumen Addendum PKS (Addendum I, II, dst.).';
                         }
@@ -98,13 +117,13 @@ class DocumentsRelationManager extends RelationManager
                 Forms\Components\TextInput::make('nomor_dokumen')
                     ->label('Nomor Dokumen / Surat')
                     ->placeholder('Contoh: 015/PKS/BPKAD/2026, 032/Kepgub/2026, atau No. STS Kasda')
-                    ->required(fn (Forms\Get $get): bool => $this->isKepgubRequirement($get('booking_requirement_id')))
+                    ->required(fn (Forms\Get $get): bool => $this->requiresNumberAndDate($get('booking_requirement_id')))
                     ->maxLength(255),
 
                 Forms\Components\DatePicker::make('tanggal_dokumen')
                     ->label(fn (Forms\Get $get): string => $this->isKepgubRequirement($get('booking_requirement_id')) ? 'Tanggal Penandatanganan Keputusan Gubernur' : 'Tanggal Dokumen')
                     ->default(now())
-                    ->required(fn (Forms\Get $get): bool => $this->isKepgubRequirement($get('booking_requirement_id')))
+                    ->required(fn (Forms\Get $get): bool => $this->requiresNumberAndDate($get('booking_requirement_id')))
                     ->rules([
                         fn (Forms\Get $get): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
                             if (blank($value) || ! $this->isKepgubRequirement($get('booking_requirement_id'))) {
