@@ -1036,6 +1036,72 @@ class Booking extends Model
     }
 
     /**
+     * Permohonan sewa sebagian lain pada objek yang sama yang dapat disatukan ke seleksi beauty contest:
+     * masih sebelum persetujuan Gubernur, atau sudah berada di seleksi yang sedang berjalan.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, Booking>
+     */
+    public function beautyContestCandidates()
+    {
+        if (! $this->asset?->acceptsPartialLease() || $this->luas_diminta === null) {
+            return static::query()->whereRaw('1 = 0')->get();
+        }
+
+        return static::where('asset_id', $this->asset_id)
+            ->where('id', '!=', $this->id)
+            ->whereNotNull('luas_diminta')
+            ->whereIn('status', ['document_review', 'field_survey', 'beauty_contest'])
+            ->orderBy('kode_booking')
+            ->get();
+    }
+
+    /**
+     * Apakah petugas dapat menyatukan permohonan ini dengan permohonan sebagian lain ke beauty contest
+     * (misalnya karena lokasi yang diminta bertumpang tindih walau luasnya muat bersama).
+     */
+    public function canSendToBeautyContest(): bool
+    {
+        return in_array($this->status, ['document_review', 'field_survey', 'beauty_contest'], true)
+            && $this->beautyContestCandidates()->isNotEmpty();
+    }
+
+    /**
+     * Satukan permohonan ini dan permohonan sebagian lain yang bertumpang tindih ke beauty contest.
+     * Penjadwalan dan penetapan pemenang memakai alur yang sama dengan seleksi otomatis.
+     *
+     * @param  array<int, int|string>  $otherBookingIds
+     *
+     * @throws \DomainException bila ada permohonan yang tidak memenuhi syarat
+     */
+    public function sendToBeautyContest(array $otherBookingIds, string $reason): void
+    {
+        $others = $this->beautyContestCandidates()->whereIn('id', array_map('intval', $otherBookingIds))->values();
+
+        if ($others->isEmpty() || $others->count() !== count(array_unique(array_map('intval', $otherBookingIds)))) {
+            throw new \DomainException('Pilih permohonan sebagian lain pada objek ini yang masih dapat diseleksi.');
+        }
+
+        if (! in_array($this->status, ['document_review', 'field_survey', 'beauty_contest'], true)) {
+            throw new \DomainException('Permohonan ini sudah melewati tahap yang dapat dikirim ke beauty contest.');
+        }
+
+        DB::transaction(function () use ($others, $reason): void {
+            foreach ($others->prepend($this) as $booking) {
+                if ($booking->status === 'beauty_contest') {
+                    continue;
+                }
+
+                $booking->statusChangeReason = 'Dikirim ke beauty contest oleh petugas (lokasi sewa sebagian bertumpang tindih). Alasan: '.$reason;
+                $booking->update([
+                    'status' => 'beauty_contest',
+                    'is_beauty_contest_winner' => false,
+                    'beauty_contest_status' => 'none',
+                ]);
+            }
+        });
+    }
+
+    /**
      * Dapatkan permohonan lain yang bersaing pada objek/unit yang sama.
      */
     public function getCompetingBeautyContestBookings()

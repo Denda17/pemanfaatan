@@ -143,6 +143,50 @@ class EditBooking extends EditRecord
                         ->send();
                 }),
 
+            Actions\Action::make('kirim_ke_bc')
+                ->label('Kirim ke Beauty Contest')
+                ->icon('heroicon-o-scale')
+                ->color('purple')
+                ->visible(fn (Booking $record): bool => $record->canSendToBeautyContest())
+                ->modalHeading('Kirim ke Beauty Contest')
+                ->modalDescription('Untuk sewa sebagian yang lokasinya bertumpang tindih walau luasnya muat bersama. Permohonan ini dan yang Anda pilih masuk seleksi; seleksi dijadwalkan dan pemenang ditetapkan seperti biasa, sedangkan peserta lain ditolak. Dicatat pada riwayat status dan pemohon diberi tahu.')
+                ->form(fn (Booking $record): array => [
+                    Forms\Components\CheckboxList::make('permohonan_lain')
+                        ->label('Permohonan lain yang lokasinya bertumpang tindih')
+                        ->options($record->beautyContestCandidates()->mapWithKeys(fn (Booking $b): array => [
+                            $b->id => "{$b->kode_booking} · {$b->nama_pemohon} · ".rtrim(rtrim(number_format((float) $b->luas_diminta, 2, ',', '.'), '0'), ',').' m² · '.($b->keterangan_lokasi_sebagian ?: 'lokasi belum dijelaskan'),
+                        ])->all())
+                        ->required(),
+                    Forms\Components\Textarea::make('alasan')
+                        ->label('Alasan')
+                        ->helperText('Wajib diisi, tersimpan sebagai riwayat dan dapat diaudit.')
+                        ->required()
+                        ->minLength(10)
+                        ->maxLength(1000)
+                        ->rows(3),
+                ])
+                ->action(function (Booking $record, array $data): void {
+                    try {
+                        $record->sendToBeautyContest($data['permohonan_lain'], $data['alasan']);
+                    } catch (\DomainException $e) {
+                        Notification::make()
+                            ->title('Tidak Dapat Dikirim ke Beauty Contest')
+                            ->body($e->getMessage())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    $this->refreshFormData(['status']);
+
+                    Notification::make()
+                        ->title('Dikirim ke Beauty Contest')
+                        ->body('Jadwalkan seleksi dan tetapkan pemenang seperti biasa.')
+                        ->success()
+                        ->send();
+                }),
+
             Actions\Action::make('pulihkan_permohonan')
                 ->label('Pulihkan Permohonan')
                 ->icon('heroicon-o-arrow-uturn-left')

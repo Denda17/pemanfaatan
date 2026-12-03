@@ -277,6 +277,56 @@ class PartialLeaseCapacityTest extends TestCase
         $this->assertEquals(600, $pending->fresh()->luas_diminta);
     }
 
+    public function test_any_admin_can_send_overlapping_partial_requests_to_beauty_contest_and_award_a_winner(): void
+    {
+        $asset = $this->partialAsset();
+        $first = $this->booking($asset, 400, 'field_survey');
+        $second = $this->booking($asset, 500, 'document_review');
+        $unrelated = $this->booking($asset, 100, 'document_review');
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true, 'is_kepala_uptd' => false]);
+
+        // Muat bersama, jadi tidak ada seleksi otomatis; tombol tersedia bagi admin biasa.
+        $this->assertTrue($first->fresh()->canSendToBeautyContest());
+
+        Livewire::actingAs($admin)->test(EditBooking::class, ['record' => $first->id])
+            ->callAction('kirim_ke_bc', data: ['permohonan_lain' => [$second->id], 'alasan' => 'Lokasi sisi timur sama-sama diminta.'])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('beauty_contest', $first->fresh()->status);
+        $this->assertSame('beauty_contest', $second->fresh()->status);
+        $this->assertSame('document_review', $unrelated->fresh()->status, 'Yang tidak dipilih tidak tersentuh.');
+        $this->assertStringContainsString(
+            'Lokasi sisi timur sama-sama diminta.',
+            (string) $first->statusHistories()->value('reason')
+        );
+
+        // Alur jadwal dan pemenang yang sama dengan seleksi otomatis.
+        Livewire::actingAs($admin)->test(EditBooking::class, ['record' => $first->id])
+            ->callAction('tetapkan_pemenang_bc', data: ['catatan_admin' => 'Nilai tertinggi.'])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('document_review', $first->fresh()->status);
+        $this->assertSame('rejected', $second->fresh()->status);
+        $this->assertSame('document_review', $unrelated->fresh()->status);
+    }
+
+    public function test_send_to_beauty_contest_is_limited_to_partial_requests_before_governor_approval(): void
+    {
+        $partial = $this->partialAsset();
+        $approved = $this->booking($partial, 300, 'approved');
+        $other = $this->booking($partial, 300, 'document_review');
+        $this->assertFalse($approved->fresh()->canSendToBeautyContest(), 'Sudah melewati persetujuan Gubernur.');
+        $this->assertFalse($other->fresh()->canSendToBeautyContest(), 'Hanya ada pesaing yang sudah disetujui.');
+
+        $regular = Asset::factory()->create(['terima_sewa_sebagian' => false, 'tipe_aset' => 'tunggal']);
+        $a = $this->booking($regular, null, 'document_review');
+        $this->booking($regular, null, 'document_review');
+        $this->assertFalse($a->fresh()->canSendToBeautyContest(), 'Aset biasa sudah otomatis.');
+
+        $this->expectException(\DomainException::class);
+        $other->fresh()->sendToBeautyContest([$approved->id], 'Uji alasan panjang.');
+    }
+
     public function test_area_returns_when_a_partial_lease_expires(): void
     {
         $asset = $this->partialAsset();
