@@ -322,6 +322,25 @@ class BookingController extends Controller
         return "Anda telah mengajukan minat untuk objek/unit ini dengan Kode Booking {$existingBooking->kode_booking}. Setiap pemohon hanya dapat mengajukan 1 kali (dibatasi 1 permohonan aktif per unit).";
     }
 
+    /**
+     * Hapus berkas lama yang telah diganti unggahan baru. Satu berkas bisa dirujuk lebih dari satu baris
+     * (dokumen bukti bayar, setoran termin 1, proposal), jadi hanya dihapus bila tak ada lagi yang merujuk.
+     *
+     * @param  array<int, string|null>  $previousPaths
+     */
+    private function discardReplacedFiles(array $previousPaths): void
+    {
+        foreach (array_unique(array_filter($previousPaths)) as $path) {
+            $stillReferenced = BookingDocument::where('file_path', $path)->exists()
+                || BookingPayment::where(fn ($q) => $q->where('file_path', $path)->orWhere('kode_bayar_file_path', $path))->exists()
+                || Booking::where(fn ($q) => $q->where('proposal_bisnis_path', $path)->orWhere('beauty_contest_berita_acara_path', $path))->exists();
+
+            if (! $stillReferenced) {
+                Storage::disk('local')->delete($path);
+            }
+        }
+    }
+
     public function myBookings(Request $request)
     {
         $user = Auth::user();
@@ -486,6 +505,9 @@ class BookingController extends Controller
             }
 
             $path = $file->store('booking-documents', 'local');
+            $previousPath = BookingDocument::where('booking_id', $booking->id)
+                ->where('booking_requirement_id', $req->id)
+                ->value('file_path');
 
             BookingDocument::updateOrCreate(
                 [
@@ -508,6 +530,7 @@ class BookingController extends Controller
                 $booking->update(['proposal_bisnis_path' => $path]);
             }
 
+            $this->discardReplacedFiles([$previousPath]);
             $uploadedCount++;
         }
 
@@ -571,6 +594,12 @@ class BookingController extends Controller
 
         // Simpan ke private disk ('local' -> storage/app/private) agar tidak dapat diakses langsung via URL publik
         $path = $file->store('booking-documents', 'local');
+        $previousPaths = [
+            BookingDocument::where('booking_id', $booking->id)->where('booking_requirement_id', $requirement->id)->value('file_path'),
+            $requirement->kode === 'REQ_BUKTI_BAYAR' && $booking->skema_pembayaran === 'bertahap'
+                ? BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->value('file_path')
+                : null,
+        ];
 
         $blockedMessage = DB::transaction(function () use ($booking, $requirement, $path, $file) {
             // Kunci baris dokumen lalu cek ulang: admin mungkin baru saja memverifikasinya.
@@ -630,6 +659,8 @@ class BookingController extends Controller
 
             return back()->with('error', $blockedMessage);
         }
+
+        $this->discardReplacedFiles($previousPaths);
 
         return back()->with('success', 'Dokumen "'.$requirement->nama_persyaratan.'" berhasil diunggah dan sedang menunggu verifikasi Tim UPTD BPKAD Jabar.');
     }
@@ -733,6 +764,14 @@ class BookingController extends Controller
         $file = $request->file('bukti_file');
         // Simpan bukti bayar ke private disk
         $path = $file->store('booking-termin-payments', 'local');
+        $previousPaths = [
+            $existingPayment?->file_path,
+            $terminKe === 1
+                ? BookingDocument::where('booking_id', $booking->id)
+                    ->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_BUKTI_BAYAR'))
+                    ->value('file_path')
+                : null,
+        ];
 
         BookingPayment::updateOrCreate(
             [
@@ -774,6 +813,8 @@ class BookingController extends Controller
                 );
             }
         }
+
+        $this->discardReplacedFiles($previousPaths);
 
         return back()->with('success', 'Bukti setor Kasda Termin ke-'.$validated['termin_ke'].' berhasil diunggah! Petugas UPTD BPKAD Jabar akan segera memverifikasi transaksi Anda.');
     }
