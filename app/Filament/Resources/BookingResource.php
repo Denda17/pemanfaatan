@@ -197,7 +197,10 @@ class BookingResource extends Resource
                                             ->label('Luas Diminta / Disepakati (m²)')
                                             ->numeric()
                                             ->minValue(1)
-                                            ->helperText('Sewa sebagian: luas yang diminta pemohon, dapat disesuaikan petugas sesuai hasil penilaian.')
+                                            ->maxValue(fn (?Booking $record): ?float => $record?->asset?->acceptsPartialLease()
+                                                ? $record->asset->remainingArea($record->id)
+                                                : null)
+                                            ->helperText('Sewa sebagian: luas yang diminta pemohon, dapat disesuaikan petugas sesuai hasil penilaian. Tidak boleh melebihi sisa luas objek yang belum disewa.')
                                             ->visible(fn (?Booking $record): bool => filled($record?->luas_diminta)),
 
                                         Forms\Components\Textarea::make('keterangan_lokasi_sebagian')

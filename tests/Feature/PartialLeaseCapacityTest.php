@@ -240,6 +240,43 @@ class PartialLeaseCapacityTest extends TestCase
         $this->assertNull($second->fresh()->transitionBlockReason('contract_signed'));
     }
 
+    public function test_admin_cannot_raise_the_area_beyond_the_asset_total(): void
+    {
+        $asset = $this->partialAsset();
+        $this->sign($signed600 = $this->booking($asset, 600, 'approved'));
+        $this->sign($signed400 = $this->booking($asset, 400, 'approved'));
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        // Mengubah PKS yang sudah berjalan tidak boleh membuat total melebihi luas objek.
+        Livewire::actingAs($admin)->test(EditBooking::class, ['record' => $signed400->id])
+            ->fillForm(['luas_diminta' => 500])
+            ->call('save')
+            ->assertHasFormErrors(['luas_diminta']);
+        $this->assertEquals(400, $signed400->fresh()->luas_diminta);
+
+        // Menaikkan luas sekaligus menandatangani dalam satu simpanan juga ditolak.
+        $asset2 = $this->partialAsset();
+        $this->sign($this->booking($asset2, 400, 'approved'));
+        $pending = $this->booking($asset2, 300, 'approved');
+        $this->adminDocument($pending, 'REQ_KEPUTUSAN_GUBERNUR', 'KG/'.$pending->id, now()->subDays(5)->toDateString());
+        $this->adminDocument($pending, 'REQ_PERJANJIAN_SEWA', 'PKS/'.$pending->id, now()->toDateString());
+        $this->adminDocument($pending, 'REQ_BUKTI_BAYAR');
+
+        Livewire::actingAs($admin)->test(EditBooking::class, ['record' => $pending->id])
+            ->fillForm(['luas_diminta' => 700, 'status' => 'contract_signed'])
+            ->call('save')
+            ->assertHasFormErrors(['luas_diminta']);
+        $this->assertSame('approved', $pending->fresh()->status);
+        $this->assertEquals(300, $pending->fresh()->luas_diminta);
+
+        // Luas yang masih muat diterima.
+        Livewire::actingAs($admin)->test(EditBooking::class, ['record' => $pending->id])
+            ->fillForm(['luas_diminta' => 600])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertEquals(600, $pending->fresh()->luas_diminta);
+    }
+
     public function test_area_returns_when_a_partial_lease_expires(): void
     {
         $asset = $this->partialAsset();
