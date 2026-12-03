@@ -1392,7 +1392,7 @@
 
                                                 <p class="text-[11px] text-gray-500 mt-1 leading-normal font-medium">
                                                     @if($t === 1)
-                                                        Wajib disetor lunas setelah persetujuan Sekda terbit, sebelum tanda tangan naskah PKS dan serah terima kunci/fisik aset.
+                                                        Wajib disetor lunas setelah Keputusan Gubernur terbit, sebelum tanda tangan naskah PKS dan serah terima kunci/fisik aset.
                                                     @else
                                                         Untuk termin lanjutan, klik <strong>Minta Kode Pembayaran</strong> terlebih dahulu agar Admin UPTD menerbitkan kode billing sebelum penyetoran.
                                                     @endif
