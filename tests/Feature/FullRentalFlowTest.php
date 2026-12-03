@@ -171,7 +171,9 @@ class FullRentalFlowTest extends TestCase
 
         $this->processToSignedContract($booking);
 
-        $this->assertSame('tersewa', $asset->fresh()->status_ketersediaan);
+        // Perilaku sewa sebagian: 400 dari 1000 m² disewa, sisa 600 m² tetap dapat ditawarkan.
+        $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan);
+        $this->assertEquals(600, $asset->fresh()->remainingArea());
         $this->get(route('booking.status', $booking->kode_booking))->assertOk()->assertSee('PKS');
     }
 

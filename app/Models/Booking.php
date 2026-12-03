@@ -951,12 +951,68 @@ class Booking extends Model
                 return 'Uang sewa belum dinyatakan lunas. Pembayaran harus dilunasi dan bukti setor diverifikasi sebelum PKS ditandatangani.';
             }
 
+            if ($this->exceedsAssetArea()) {
+                return 'Luas sewa melebihi sisa luas objek: permohonan ini meminta '.$this->formatArea($this->requestedArea()).' m², sedangkan sisa luas yang belum disewa hanya '.$this->formatArea((float) $this->asset?->remainingArea($this->id)).' m². Sesuaikan luas yang disepakati atau tolak permohonan.';
+            }
+
             if ($this->isSigningDeadlineLapsed()) {
                 return 'Batas 3 bulan penandatanganan PKS sejak Keputusan Gubernur telah terlampaui. Perjanjian sewa batal demi hukum (Pasal 129 ayat 6); periksa tanggal Keputusan Gubernur atau ajukan persetujuan baru.';
             }
         }
 
         return null;
+    }
+
+    /**
+     * Luas (m²) yang akan disewa: luas sebagian bila diisi, selain itu seluruh objek.
+     */
+    public function requestedArea(): float
+    {
+        return $this->luas_diminta !== null ? (float) $this->luas_diminta : (float) $this->asset?->maxPartialArea();
+    }
+
+    /**
+     * Penjaga luas total: dengan PKS ini, luas yang disewa pada objek tidak boleh melebihi luas objek yang tercatat.
+     */
+    public function exceedsAssetArea(): bool
+    {
+        $asset = $this->asset;
+
+        if (! $asset || ! $asset->acceptsPartialLease() || $asset->maxPartialArea() <= 0) {
+            return false;
+        }
+
+        return $this->requestedArea() > $asset->remainingArea($this->id) + 0.001;
+    }
+
+    /**
+     * Pengingat bagi petugas: permohonan sebagian lain yang masih berjalan pada objek yang sama, beserta
+     * lokasi yang diminta. Sistem hanya menjaga total luas; tumpang tindih lokasi diperiksa petugas saat survei.
+     */
+    public function partialLocationOverlapNotice(): ?string
+    {
+        if (! $this->asset || ! $this->asset->acceptsPartialLease()) {
+            return null;
+        }
+
+        $others = static::where('asset_id', $this->asset_id)
+            ->where('id', '!=', $this->id)
+            ->whereNotNull('luas_diminta')
+            ->whereNotIn('status', ['rejected', 'expired', 'cancelled'])
+            ->get()
+            ->filter(fn (Booking $b): bool => $b->status !== 'contract_signed' || $b->contract?->status_perpanjangan !== 'selesai');
+
+        if ($others->isEmpty()) {
+            return null;
+        }
+
+        return 'Pastikan lokasi tidak bertumpang tindih dengan permohonan sebagian lain pada objek ini: '
+            .$others->map(fn (Booking $b): string => "{$b->kode_booking} ({$this->formatArea((float) $b->luas_diminta)} m², ".($b->keterangan_lokasi_sebagian ?: 'lokasi belum dijelaskan').')')->implode('; ').'.';
+    }
+
+    private function formatArea(float $area): string
+    {
+        return rtrim(rtrim(number_format($area, 2, ',', '.'), '0'), ',');
     }
 
     /**
@@ -1115,15 +1171,21 @@ class Booking extends Model
         }
 
         if ($completeBookings->isEmpty()) {
-            $asset->update([
-                'status_ketersediaan' => 'tersedia',
-                'booking_opened_at' => null,
-                'booking_deadline_at' => null,
-            ]);
-        } elseif ($completeBookings->count() === 1) {
-            $winner = $completeBookings->first();
-            if ($winner->status === 'pending') {
-                $winner->update(['status' => 'document_review']);
+            if ($asset->acceptsPartialLease()) {
+                // Objek yang sebagiannya sudah disewa tidak boleh menjadi tersedia penuh begitu saja.
+                $asset->refresh()->syncBookingStatus();
+            } else {
+                $asset->update([
+                    'status_ketersediaan' => 'tersedia',
+                    'booking_opened_at' => null,
+                    'booking_deadline_at' => null,
+                ]);
+            }
+        } elseif ($completeBookings->count() === 1 || static::partialRequestsFitTogether($asset, $completeBookings)) {
+            foreach ($completeBookings as $applicant) {
+                if ($applicant->status === 'pending') {
+                    $applicant->update(['status' => 'document_review']);
+                }
             }
         } else {
             foreach ($completeBookings as $contestant) {
@@ -1132,6 +1194,25 @@ class Booking extends Model
                 }
             }
         }
+    }
+
+    /**
+     * Sewa sebagian: peminat hanya bersaing bila permintaan mereka tidak muat bersama dalam sisa luas objek.
+     * Bila muat, masing-masing diproses sendiri dan mendapat PKS sendiri. Kecocokan lokasi bagian yang diminta
+     * tetap diperiksa petugas pada tahap survei karena lokasi hanya berupa keterangan teks.
+     *
+     * @param  \Illuminate\Support\Collection<int, Booking>  $bookings
+     */
+    private static function partialRequestsFitTogether(Asset $asset, $bookings): bool
+    {
+        if (! $asset->acceptsPartialLease()) {
+            return false;
+        }
+
+        $remaining = $asset->remainingArea();
+        $requested = $bookings->sum(fn (Booking $booking): float => $booking->luas_diminta !== null ? (float) $booking->luas_diminta : $remaining + 1);
+
+        return $requested <= $remaining;
     }
 
     /**

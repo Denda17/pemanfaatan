@@ -202,6 +202,7 @@ class BookingResource extends Resource
 
                                         Forms\Components\Textarea::make('keterangan_lokasi_sebagian')
                                             ->label('Keterangan Lokasi Bagian yang Disewa')
+                                            ->helperText(fn (?Booking $record): ?string => $record?->partialLocationOverlapNotice())
                                             ->rows(2)
                                             ->visible(fn (?Booking $record): bool => filled($record?->luas_diminta)),
 

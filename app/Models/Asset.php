@@ -268,6 +268,30 @@ class Asset extends Model implements HasMedia
         return $primary > 0 ? $primary : (float) ($isBuilding ? $this->luas_tanah : $this->luas_bangunan);
     }
 
+    /**
+     * Luas (m²) yang sudah disewa lewat PKS yang masih berjalan. Permohonan tanpa luas berarti seluruh objek.
+     * Dihitung dari basis data (bukan relasi termuat) karena dipakai sebagai penjaga di dalam transaksi.
+     */
+    public function committedArea(?int $exceptBookingId = null): float
+    {
+        $capacity = $this->maxPartialArea();
+
+        return (float) $this->bookings()
+            ->leaseNotEnded()
+            ->where('status', 'contract_signed')
+            ->when($exceptBookingId, fn ($q) => $q->where('id', '!=', $exceptBookingId))
+            ->get(['id', 'luas_diminta'])
+            ->sum(fn (Booking $booking): float => $booking->luas_diminta !== null ? (float) $booking->luas_diminta : $capacity);
+    }
+
+    /**
+     * Sisa luas (m²) yang masih dapat disewakan. Permohonan yang masih berproses tidak mengurangi sisa luas.
+     */
+    public function remainingArea(?int $exceptBookingId = null): float
+    {
+        return max(0.0, $this->maxPartialArea() - $this->committedArea($exceptBookingId));
+    }
+
     public function isMultiUnit(): bool
     {
         if ($this->tipe_aset === 'kompleks_multi_unit') {
@@ -449,6 +473,12 @@ class Asset extends Model implements HasMedia
         }
 
         $hasContract = $this->bookings()->leaseNotEnded()->where('status', 'contract_signed')->exists();
+        if ($hasContract && $this->acceptsPartialLease() && $this->remainingArea() > 0) {
+            $this->syncPartiallyLeasedStatus();
+
+            return;
+        }
+
         if ($hasContract) {
             $this->update(['status_ketersediaan' => 'tersewa']);
 
@@ -472,6 +502,35 @@ class Asset extends Model implements HasMedia
         if (! $this->booking_deadline_at) {
             $earliest = $activeBookings->sortBy('created_at')->first();
             $opened = $earliest?->created_at ?? now();
+            $updates['booking_opened_at'] = $opened;
+            $updates['booking_deadline_at'] = self::calculateBookingDeadline($opened);
+        }
+
+        $this->update($updates);
+    }
+
+    /**
+     * Objek sewa sebagian yang sudah punya PKS tetapi masih bersisa luas: tetap terbuka untuk peminat lain.
+     * PKS yang sudah berjalan tidak dihitung sebagai peminat. Selama masih ada permohonan yang berproses, aset
+     * tetap dalam proses; bila tidak ada, aset kembali tersedia tanpa batas waktu pendaftaran.
+     */
+    private function syncPartiallyLeasedStatus(): void
+    {
+        $inProcess = $this->bookings()->whereNotIn('status', ['rejected', 'expired', 'cancelled', 'contract_signed'])->get();
+
+        if ($inProcess->isEmpty()) {
+            $this->update([
+                'status_ketersediaan' => 'tersedia',
+                'booking_opened_at' => null,
+                'booking_deadline_at' => null,
+            ]);
+
+            return;
+        }
+
+        $updates = ['status_ketersediaan' => 'proses_booking'];
+        if (! $this->booking_deadline_at) {
+            $opened = $inProcess->sortBy('created_at')->first()?->created_at ?? now();
             $updates['booking_opened_at'] = $opened;
             $updates['booking_deadline_at'] = self::calculateBookingDeadline($opened);
         }

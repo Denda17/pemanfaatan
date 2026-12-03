@@ -1,0 +1,269 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\BookingResource\Pages\EditBooking;
+use App\Models\Asset;
+use App\Models\AssetPemanfaatan;
+use App\Models\Booking;
+use App\Models\BookingDocument;
+use App\Models\BookingRequirement;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * Sewa sebagian: total luas yang disewa tidak boleh melebihi luas objek yang tercatat, sisa luas tetap dapat
+ * ditawarkan, dan peminat sebagian hanya bersaing (beauty contest) bila permintaan mereka tidak muat bersama.
+ */
+class PartialLeaseCapacityTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Notification::fake();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    private function partialAsset(): Asset
+    {
+        return Asset::factory()->create([
+            'bentuk_objek' => 'Tanah',
+            'tipe_aset' => 'tunggal',
+            'terima_sewa_sebagian' => true,
+            'luas_tanah' => 1000,
+            'luas_bangunan' => 0,
+            'status_ketersediaan' => 'tersedia',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function booking(Asset $asset, ?float $area, string $status = 'pending', array $overrides = []): Booking
+    {
+        $user = User::factory()->create(['role' => 'peminat']);
+
+        return Booking::create(array_merge([
+            'asset_id' => $asset->id,
+            'user_id' => $user->id,
+            'nama_pemohon' => 'Pemohon '.$user->id,
+            'email' => $user->email,
+            'nomor_whatsapp' => '081234567890',
+            'tipe_pemohon' => 'perorangan',
+            'nama_instansi' => 'Perorangan',
+            'rencana_peruntukan' => 'Usaha',
+            'durasi_sewa_tahun' => 1,
+            'skema_pembayaran' => 'sekaligus',
+            'luas_diminta' => $area,
+            'keterangan_lokasi_sebagian' => $area ? 'Sisi '.$user->id : null,
+            'status' => $status,
+            'tanggal_booking' => now(),
+        ], $overrides));
+    }
+
+    private function completeDocuments(Booking $booking): void
+    {
+        foreach (BookingRequirement::whereIn('kode', $booking->getRequiredRequirementCodes())->get() as $requirement) {
+            BookingDocument::create([
+                'booking_id' => $booking->id,
+                'booking_requirement_id' => $requirement->id,
+                'file_path' => 'dokumen_'.$requirement->kode.'.pdf',
+                'status_verifikasi' => 'pending',
+            ]);
+        }
+    }
+
+    private function adminDocument(Booking $booking, string $kode, ?string $number = null, ?string $date = null): void
+    {
+        BookingDocument::create([
+            'booking_id' => $booking->id,
+            'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
+            'nomor_dokumen' => $number,
+            'tanggal_dokumen' => $date,
+            'file_path' => 'booking-documents/x.pdf',
+            'file_name' => 'x.pdf',
+            'file_size' => 100,
+            'status_verifikasi' => 'verified',
+        ]);
+    }
+
+    /**
+     * Siapkan berkas penandatanganan lalu tandatangani lewat model (gerbang admin diuji terpisah).
+     */
+    private function sign(Booking $booking, ?string $pksDate = null): void
+    {
+        $this->adminDocument($booking, 'REQ_KEPUTUSAN_GUBERNUR', 'KG/'.$booking->id, now()->subDays(5)->toDateString());
+        $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA', 'PKS/'.$booking->id, $pksDate ?? now()->toDateString());
+        $this->adminDocument($booking, 'REQ_BUKTI_BAYAR');
+        $booking->update(['status' => 'contract_signed']);
+    }
+
+    private function submitAs(User $user, Asset $asset, ?string $area): \Illuminate\Testing\TestResponse
+    {
+        return $this->actingAs($user)->post(route('booking.store', $asset->slug), array_filter([
+            'tipe_pemohon' => 'perorangan',
+            'nama_pemohon' => 'Pendatang Baru',
+            'nomor_whatsapp' => '081234567890',
+            'rencana_peruntukan' => 'Usaha',
+            'durasi_sewa_tahun' => 1,
+            'skema_pembayaran' => 'sekaligus',
+            'luas_diminta' => $area,
+            'keterangan_lokasi_sebagian' => $area ? 'Sisi barat' : null,
+        ], fn ($value) => $value !== null));
+    }
+
+    public function test_partly_rented_asset_stays_available_for_the_remaining_area_only(): void
+    {
+        $asset = $this->partialAsset();
+        $this->sign($this->booking($asset, 400, 'approved'));
+
+        $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan);
+        $this->assertNull($asset->fresh()->booking_deadline_at);
+        $this->assertEquals(400, $asset->fresh()->committedArea());
+        $this->assertEquals(600, $asset->fresh()->remainingArea());
+
+        $this->get(route('catalog.show', $asset->slug))->assertOk()->assertSee('600');
+
+        $newcomer = User::factory()->create(['role' => 'peminat']);
+
+        $this->submitAs($newcomer, $asset, '601')->assertSessionHasErrors('luas_diminta');
+        $this->assertSame(0, Booking::where('user_id', $newcomer->id)->count());
+
+        $this->submitAs($newcomer, $asset, null)->assertSessionHasErrors('luas_diminta');
+        $this->assertSame(0, Booking::where('user_id', $newcomer->id)->count());
+
+        $this->submitAs($newcomer, $asset, '600')->assertSessionHasNoErrors();
+        $this->assertEquals(600, Booking::where('user_id', $newcomer->id)->firstOrFail()->luas_diminta);
+        $this->assertSame('proses_booking', $asset->fresh()->status_ketersediaan);
+    }
+
+    public function test_asset_is_fully_rented_once_the_whole_area_is_committed(): void
+    {
+        $asset = $this->partialAsset();
+        $this->sign($this->booking($asset, 400, 'approved'));
+        $this->sign($this->booking($asset, 600, 'approved'));
+
+        $this->assertEquals(0, $asset->fresh()->remainingArea());
+        $this->assertSame('tersewa', $asset->fresh()->status_ketersediaan);
+
+        $this->submitAs(User::factory()->create(['role' => 'peminat']), $asset, '1')->assertSessionHas('error');
+    }
+
+    public function test_whole_asset_lease_without_area_is_fully_rented(): void
+    {
+        $asset = $this->partialAsset();
+        $this->sign($this->booking($asset, null, 'approved'));
+
+        $this->assertEquals(1000, $asset->fresh()->committedArea());
+        $this->assertSame('tersewa', $asset->fresh()->status_ketersediaan);
+    }
+
+    public function test_requests_that_do_not_fit_together_go_to_beauty_contest_and_one_loses(): void
+    {
+        $asset = $this->partialAsset();
+        $asset->update(['status_ketersediaan' => 'proses_booking', 'booking_opened_at' => now()->subDays(6), 'booking_deadline_at' => now()->subMinute()]);
+        $first = $this->booking($asset, 400);
+        $second = $this->booking($asset, 700);
+        $this->completeDocuments($first);
+        $this->completeDocuments($second);
+
+        Booking::evaluateDeadlineForAsset($asset->fresh());
+
+        $this->assertSame('beauty_contest', $first->fresh()->status);
+        $this->assertSame('beauty_contest', $second->fresh()->status);
+
+        $first->fresh()->awardBeautyContestWinner(null, 'Nilai tertinggi.');
+
+        $this->assertSame('document_review', $first->fresh()->status);
+        $this->assertSame('rejected', $second->fresh()->status);
+    }
+
+    public function test_requests_that_fit_together_skip_the_contest_and_each_gets_its_own_lease(): void
+    {
+        $asset = $this->partialAsset();
+        $asset->update(['status_ketersediaan' => 'proses_booking', 'booking_opened_at' => now()->subDays(6), 'booking_deadline_at' => now()->subMinute()]);
+        $first = $this->booking($asset, 400);
+        $second = $this->booking($asset, 500);
+        $this->completeDocuments($first);
+        $this->completeDocuments($second);
+
+        Booking::evaluateDeadlineForAsset($asset->fresh());
+
+        $this->assertSame('document_review', $first->fresh()->status);
+        $this->assertSame('document_review', $second->fresh()->status);
+        $this->assertSame('none', $first->fresh()->beauty_contest_status);
+
+        $this->sign($first->fresh());
+        $this->assertSame('proses_booking', $asset->fresh()->status_ketersediaan, 'Peminat kedua masih berproses.');
+        $this->sign($second->fresh());
+
+        $this->assertSame(2, AssetPemanfaatan::where('asset_id', $asset->id)->count());
+        $this->assertEquals(100, $asset->fresh()->remainingArea());
+        $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan);
+    }
+
+    public function test_signing_is_blocked_when_it_would_exceed_the_asset_area(): void
+    {
+        $asset = $this->partialAsset();
+        $this->sign($this->booking($asset, 600, 'approved'));
+
+        $second = $this->booking($asset, 600, 'approved');
+        $this->adminDocument($second, 'REQ_KEPUTUSAN_GUBERNUR', 'KG/'.$second->id, now()->subDays(5)->toDateString());
+        $this->adminDocument($second, 'REQ_PERJANJIAN_SEWA', 'PKS/'.$second->id, now()->toDateString());
+        $this->adminDocument($second, 'REQ_BUKTI_BAYAR');
+
+        $this->assertStringContainsString('melebihi sisa luas', (string) $second->fresh()->transitionBlockReason('contract_signed'));
+
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        Livewire::actingAs($admin)->test(EditBooking::class, ['record' => $second->id])
+            ->fillForm(['status' => 'contract_signed'])
+            ->call('save');
+
+        $this->assertSame('approved', $second->fresh()->status);
+        $this->assertSame(0, AssetPemanfaatan::where('booking_id', $second->id)->count());
+
+        $second->update(['luas_diminta' => 400]);
+        $this->assertNull($second->fresh()->transitionBlockReason('contract_signed'));
+    }
+
+    public function test_area_returns_when_a_partial_lease_expires(): void
+    {
+        $asset = $this->partialAsset();
+        $booking = $this->booking($asset, 400, 'approved');
+        $this->sign($booking, now()->subYears(2)->toDateString());
+        $this->assertEquals(600, $asset->fresh()->remainingArea());
+
+        Artisan::call('bmd:check-expiring-leases');
+
+        $this->assertSame('selesai', $booking->fresh()->contract->status_perpanjangan);
+        $this->assertEquals(1000, $asset->fresh()->remainingArea());
+        $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan);
+    }
+
+    public function test_admin_sees_other_partial_requests_to_check_for_location_overlap(): void
+    {
+        $asset = $this->partialAsset();
+        $mine = $this->booking($asset, 300);
+        $other = $this->booking($asset, 200, 'document_review');
+
+        $notice = (string) $mine->fresh()->partialLocationOverlapNotice();
+
+        $this->assertStringContainsString($other->kode_booking, $notice);
+        $this->assertStringContainsString('200 m²', $notice);
+        $this->assertStringContainsString($mine->kode_booking, (string) $other->fresh()->partialLocationOverlapNotice());
+    }
+}

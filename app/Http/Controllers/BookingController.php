@@ -79,7 +79,13 @@ class BookingController extends Controller
             'email' => 'nullable|email|max:255',
             'rencana_peruntukan' => 'required|string|max:1000',
             'luas_diminta' => $asset->acceptsPartialLease()
-                ? ['nullable', 'numeric', 'min:1', 'max:'.$asset->maxPartialArea()]
+                ? [
+                    'nullable',
+                    'numeric',
+                    'min:1',
+                    'max:'.$asset->remainingArea(),
+                    Rule::requiredIf(fn () => $asset->committedArea() > 0),
+                ]
                 : ['prohibited'],
             'keterangan_lokasi_sebagian' => $asset->acceptsPartialLease()
                 ? ['nullable', 'string', 'max:1000', Rule::requiredIf(fn () => $request->filled('luas_diminta'))]
@@ -101,7 +107,8 @@ class BookingController extends Controller
             'nomor_whatsapp.required' => 'Nomor WhatsApp aktif wajib diisi agar petugas UPTD dapat menghubungi Anda.',
             'rencana_peruntukan.required' => 'Rencana peruntukan / jenis usaha wajib dijelaskan.',
             'luas_diminta.min' => 'Luas yang diminta minimal 1 m².',
-            'luas_diminta.max' => 'Luas yang diminta tidak boleh melebihi luas objek (:max m²).',
+            'luas_diminta.required' => 'Sebagian objek ini sudah disewa. Isi luas sewa sebagian yang Anda minta (maksimal sisa luas yang tersedia).',
+            'luas_diminta.max' => 'Luas yang diminta tidak boleh melebihi sisa luas objek yang tersedia (:max m²).',
             'luas_diminta.prohibited' => 'Objek ini tidak menerima permohonan sewa sebagian.',
             'keterangan_lokasi_sebagian.required' => 'Jelaskan lokasi atau bagian objek yang ingin Anda sewa.',
             'keterangan_lokasi_sebagian.prohibited' => 'Objek ini tidak menerima permohonan sewa sebagian.',
@@ -146,6 +153,10 @@ class BookingController extends Controller
 
                 if ($existingBooking = $this->findExistingActiveBooking($lockedAsset, $unitIds, $user, $request->input('email'))) {
                     return ['error' => $this->duplicateBookingMessage($existingBooking)];
+                }
+
+                if ($areaError = $this->requestedAreaError($lockedAsset, $validated['luas_diminta'] ?? null)) {
+                    return ['error' => $areaError];
                 }
 
                 $booking = Booking::createWithUniqueCode([
@@ -234,6 +245,30 @@ class BookingController extends Controller
      *
      * @param  Collection<int, AssetUnit>  $units
      */
+    /**
+     * Periksa ulang luas yang diminta terhadap sisa luas pada baris aset yang sudah terkunci,
+     * karena validasi awal berjalan sebelum kunci diambil.
+     */
+    private function requestedAreaError(Asset $lockedAsset, mixed $requestedArea): ?string
+    {
+        if (! $lockedAsset->acceptsPartialLease()) {
+            return null;
+        }
+
+        $remaining = $lockedAsset->remainingArea();
+        $remainingText = rtrim(rtrim(number_format($remaining, 2, ',', '.'), '0'), ',');
+
+        if (blank($requestedArea)) {
+            return $lockedAsset->committedArea() > 0
+                ? "Sebagian objek ini sudah disewa. Ajukan sewa sebagian dengan luas maksimal {$remainingText} m²."
+                : null;
+        }
+
+        return (float) $requestedArea > $remaining + 0.001
+            ? "Luas yang diminta melebihi sisa luas objek yang tersedia ({$remainingText} m²)."
+            : null;
+    }
+
     private function bookingAvailabilityError(Asset $asset, $units): ?string
     {
         if ($asset->status_ketersediaan === 'tersewa') {

@@ -933,11 +933,11 @@
                                 <div class="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-3">
                                     <div>
                                         <p class="text-xs font-extrabold text-emerald-800">Sewa Sebagian Objek (opsional)</p>
-                                        <p class="text-[11px] text-emerald-700 mt-0.5 leading-relaxed">Objek ini dapat disewa sebagian. Kosongkan bila Anda ingin menyewa keseluruhan. Luas yang disetujui dan tarifnya ditetapkan petugas UPTD setelah penilaian.</p>
+                                        <p class="text-[11px] text-emerald-700 mt-0.5 leading-relaxed">Objek ini dapat disewa sebagian. @if($asset->committedArea() > 0) Sebagian objek sudah disewa; sisa luas yang dapat diajukan <strong>{{ rtrim(rtrim(number_format($asset->remainingArea(), 2, ',', '.'), '0'), ',') }} m²</strong> dari {{ rtrim(rtrim(number_format($asset->maxPartialArea(), 2, ',', '.'), '0'), ',') }} m². @else Kosongkan bila Anda ingin menyewa keseluruhan. @endif Luas yang disetujui dan tarifnya ditetapkan petugas UPTD setelah penilaian.</p>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-700 mb-1">Luas yang Diminta (m²)</label>
-                                        <input type="number" step="0.01" min="1" max="{{ $asset->maxPartialArea() }}" name="luas_diminta" value="{{ old('luas_diminta') }}" placeholder="Maksimal {{ rtrim(rtrim(number_format($asset->maxPartialArea(), 2, '.', ''), '0'), '.') }} m²" class="w-full px-3.5 py-2.5 bg-white border border-emerald-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                                        <input type="number" step="0.01" min="1" max="{{ $asset->remainingArea() }}" name="luas_diminta" value="{{ old('luas_diminta') }}" placeholder="Maksimal {{ rtrim(rtrim(number_format($asset->remainingArea(), 2, '.', ''), '0'), '.') }} m²" class="w-full px-3.5 py-2.5 bg-white border border-emerald-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
                                         @error('luas_diminta')
                                             <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
                                         @enderror
