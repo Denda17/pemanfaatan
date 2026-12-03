@@ -393,6 +393,17 @@ class Booking extends Model
         return $this->hasOne(AssetPemanfaatan::class);
     }
 
+    /**
+     * Booking yang masa sewanya sudah berakhir (PKS terbit, kontraknya berstatus selesai) bukan lagi
+     * permohonan aktif: tidak menahan status aset/unit dan tidak menghalangi pengajuan baru.
+     */
+    public function scopeLeaseNotEnded(Builder $query): Builder
+    {
+        return $query->whereNot(fn (Builder $ended) => $ended
+            ->where('status', 'contract_signed')
+            ->whereHas('contract', fn (Builder $lease) => $lease->where('status_perpanjangan', 'selesai')));
+    }
+
     public function documents(): HasMany
     {
         return $this->hasMany(BookingDocument::class);

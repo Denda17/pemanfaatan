@@ -56,6 +56,7 @@ class CheckExpiringLeases extends Command
                     $this->warn("[-] Kontrak Selesai: ID #{$item->id} ({$item->nama_mitra}) berakhir pada {$endDate->format('d/m/Y')}");
                     if (! $isDryRun) {
                         $item->update(['status_perpanjangan' => 'selesai']);
+                        $item->booking?->syncUnitStatuses();
                     }
                     $countExpired++;
 
@@ -69,7 +70,15 @@ class CheckExpiringLeases extends Command
                     if ($activeLeasesCount === 0 && $item->asset && $item->asset->status_ketersediaan !== 'tersedia') {
                         $this->info("    -> Mengembalikan aset '{$item->asset->nama_objek}' ke status TERSEDIA.");
                         if (! $isDryRun) {
-                            $item->asset->update(['status_ketersediaan' => 'tersedia']);
+                            if ($item->booking_id) {
+                                $item->asset->syncBookingStatus();
+                            } else {
+                                $item->asset->update([
+                                    'status_ketersediaan' => 'tersedia',
+                                    'booking_opened_at' => null,
+                                    'booking_deadline_at' => null,
+                                ]);
+                            }
                         }
                         $countFreedAssets++;
                     }

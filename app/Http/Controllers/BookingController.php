@@ -275,6 +275,7 @@ class BookingController extends Controller
                     $q->orWhere('email', $inputEmail);
                 }
             })
+            ->leaseNotEnded()
             ->whereNotIn('status', ['rejected', 'expired', 'cancelled']);
 
         if ($asset->isMultiUnit() && ! empty($unitIds)) {

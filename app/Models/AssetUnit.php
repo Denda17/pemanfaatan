@@ -225,7 +225,7 @@ class AssetUnit extends Model
             $q->where('asset_unit_id', $this->id)
                 ->orWhereJsonContains('selected_unit_ids', $this->id)
                 ->orWhereJsonContains('selected_unit_ids', (string) $this->id);
-        })->where('status', 'contract_signed')->exists();
+        })->leaseNotEnded()->where('status', 'contract_signed')->exists();
 
         if ($hasContract) {
             $this->update(['status_ketersediaan' => 'tersewa']);
@@ -237,7 +237,7 @@ class AssetUnit extends Model
             $q->where('asset_unit_id', $this->id)
                 ->orWhereJsonContains('selected_unit_ids', $this->id)
                 ->orWhereJsonContains('selected_unit_ids', (string) $this->id);
-        })->whereNotIn('status', ['rejected', 'expired', 'cancelled'])->get();
+        })->leaseNotEnded()->whereNotIn('status', ['rejected', 'expired', 'cancelled'])->get();
 
         if ($activeBookings->isEmpty()) {
             $this->update([

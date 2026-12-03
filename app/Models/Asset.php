@@ -444,14 +444,14 @@ class Asset extends Model implements HasMedia
      */
     public function syncBookingStatus(): void
     {
-        $hasContract = $this->bookings()->where('status', 'contract_signed')->exists();
+        $hasContract = $this->bookings()->leaseNotEnded()->where('status', 'contract_signed')->exists();
         if ($hasContract) {
             $this->update(['status_ketersediaan' => 'tersewa']);
 
             return;
         }
 
-        $activeBookings = $this->bookings()->whereNotIn('status', ['rejected', 'expired', 'cancelled'])->get();
+        $activeBookings = $this->bookings()->leaseNotEnded()->whereNotIn('status', ['rejected', 'expired', 'cancelled'])->get();
         if ($activeBookings->isEmpty()) {
             // Semua pengajuan ditolak/gugur atau tidak ada peminat aktif -> reset ke tersedia & bersihkan deadline
             $this->update([

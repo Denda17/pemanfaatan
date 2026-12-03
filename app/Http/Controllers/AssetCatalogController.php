@@ -149,6 +149,7 @@ class AssetCatalogController extends Controller
                     $q->where('user_id', $user->id)
                         ->orWhere('email', $user->email);
                 })
+                ->leaseNotEnded()
                 ->whereNotIn('status', ['rejected'])
                 ->latest()
                 ->first();
