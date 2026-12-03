@@ -73,17 +73,23 @@ Route::post('/status-booking/{kode}/upload-termin', [BookingController::class, '
 // Akses Aman Dokumen Permohonan & Pembayaran (UU PDP)
 Route::middleware(['auth', 'throttle:document-access'])->group(function () {
     Route::get('/booking-documents/{document}/view', [BookingDocumentAccessController::class, 'viewDocument'])
-        ->name('booking.documents.view');
+        ->name('booking.documents.view')
+        ->whereNumber('document');
     Route::get('/booking-documents/{document}/download', [BookingDocumentAccessController::class, 'downloadDocument'])
-        ->name('booking.documents.download');
+        ->name('booking.documents.download')
+        ->whereNumber('document');
     Route::get('/booking-payments/{payment}/view', [BookingDocumentAccessController::class, 'viewPaymentProof'])
-        ->name('booking.payments.view');
+        ->name('booking.payments.view')
+        ->whereNumber('payment');
     Route::get('/booking-payments/{payment}/kode-bayar', [BookingDocumentAccessController::class, 'viewBillingCode'])
-        ->name('booking.payments.billing-code');
+        ->name('booking.payments.billing-code')
+        ->whereNumber('payment');
     Route::get('/status-booking/{booking}/proposal-bisnis', [BookingDocumentAccessController::class, 'viewProposal'])
-        ->name('booking.proposal.view');
+        ->name('booking.proposal.view')
+        ->whereNumber('booking');
     Route::get('/status-booking/{booking}/berita-acara-seleksi', [BookingDocumentAccessController::class, 'viewBeritaAcaraSeleksi'])
-        ->name('booking.beauty-contest.berita-acara');
+        ->name('booking.beauty-contest.berita-acara')
+        ->whereNumber('booking');
 });
 
 // Pengalihan Login Admin ke Portal Login Terpadu
