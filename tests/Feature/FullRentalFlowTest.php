@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\BookingResource\Pages\EditBooking;
 use App\Models\Asset;
+use App\Models\AssetPemanfaatan;
 use App\Models\AssetUnit;
 use App\Models\Booking;
 use App\Models\BookingDocument;
@@ -131,10 +132,19 @@ class FullRentalFlowTest extends TestCase
 
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'PKS dan pembayaran belum ada');
         $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA');
+        $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'PKS belum bernomor dan bertanggal');
+        $booking->documents()->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))
+            ->update(['nomor_dokumen' => '045/PKS/2026', 'tanggal_dokumen' => now()->toDateString()]);
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'pembayaran belum ada');
         $this->adminDocument($booking, 'REQ_BUKTI_BAYAR');
 
         $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed'));
+
+        $lease = AssetPemanfaatan::where('booking_id', $booking->id)->first();
+        $this->assertNotNull($lease, 'PKS terbit harus menerbitkan kontrak yang dipantau.');
+        $this->assertSame($booking->user_id, $lease->user_id);
+        $this->assertSame('sewa_aktif', $lease->kategori_status);
+        $this->assertNotNull($lease->tanggal_akhir);
     }
 
     public function test_single_asset_partial_lease_runs_from_registration_to_signed_contract(): void

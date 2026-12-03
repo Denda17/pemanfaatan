@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AssetPemanfaatan;
+use App\Models\Booking;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Menerbitkan kontrak pemanfaatan (AssetPemanfaatan) dari booking yang PKS-nya telah ditandatangani,
+ * sehingga penyewa hasil aplikasi ikut tercatat di rekap sewa aktif dan dipantau jatuh tempo.
+ */
+class ContractIssuanceService
+{
+    /**
+     * Idempoten: satu booking menghasilkan paling banyak satu kontrak.
+     * Besaran sewa sengaja dibiarkan kosong karena tarif hasil penilaian/negosiasi belum tercatat pada booking.
+     */
+    public function issueFromBooking(Booking $booking): ?AssetPemanfaatan
+    {
+        $pks = $booking->pksDocument();
+
+        if (! $pks || blank($pks->nomor_dokumen) || ! $pks->tanggal_dokumen) {
+            Log::warning('Kontrak tidak diterbitkan: dokumen PKS belum memiliki nomor dan tanggal.', [
+                'booking' => $booking->kode_booking,
+            ]);
+
+            return null;
+        }
+
+        return DB::transaction(function () use ($booking, $pks): AssetPemanfaatan {
+            $tanggalAwal = $pks->tanggal_dokumen->copy()->startOfDay();
+            $durasi = max(1, (int) $booking->durasi_sewa_tahun);
+
+            return AssetPemanfaatan::firstOrCreate(
+                ['booking_id' => $booking->id],
+                [
+                    'asset_id' => $booking->asset_id,
+                    'user_id' => $booking->user_id,
+                    'jenis_pemanfaatan' => 'Sewa',
+                    'nama_mitra' => $booking->isBadanUsaha() ? ($booking->nama_instansi ?: $booking->nama_pemohon) : $booking->nama_pemohon,
+                    'jenis_mitra' => $booking->isBadanUsaha() ? 'Swasta / Mitra' : 'Perorangan',
+                    'kontak_mitra' => $booking->nomor_whatsapp,
+                    'jangka_waktu_tahun' => $durasi,
+                    'mekanisme_pembayaran' => $booking->skema_pembayaran === 'bertahap' ? 'Bertahap' : 'Sekaligus',
+                    'nomor_kepgub' => $booking->kepgubDocument()?->nomor_dokumen,
+                    'nomor_perjanjian' => $pks->nomor_dokumen,
+                    'tanggal_awal' => $tanggalAwal,
+                    'tanggal_akhir' => $tanggalAwal->copy()->addYearsNoOverflow($durasi)->subDay(),
+                    'status_perpanjangan' => 'aktif',
+                    'kategori_status' => 'sewa_aktif',
+                    'keterangan' => $this->describeLeasedObject($booking),
+                ]
+            );
+        });
+    }
+
+    private function describeLeasedObject(Booking $booking): string
+    {
+        $parts = ["Kontrak diterbitkan otomatis dari booking {$booking->kode_booking}; besaran sewa belum ditetapkan."];
+
+        if ($booking->luas_diminta) {
+            $luas = rtrim(rtrim(number_format((float) $booking->luas_diminta, 2, ',', '.'), '0'), ',');
+            $parts[] = "Sewa sebagian: {$luas} m²".($booking->keterangan_lokasi_sebagian ? " ({$booking->keterangan_lokasi_sebagian})" : '').'.';
+        }
+
+        if ($booking->selected_units->isNotEmpty()) {
+            $parts[] = 'Unit: '.$booking->unit_names_text.'.';
+        }
+
+        return implode(' ', $parts);
+    }
+}

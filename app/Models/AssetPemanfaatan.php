@@ -15,6 +15,8 @@ class AssetPemanfaatan extends Model
 
     protected $fillable = [
         'asset_id',
+        'booking_id',
+        'user_id',
         'nomor_urut_excel',
         'jenis_pemanfaatan',
         'status_pengelola',
@@ -47,6 +49,16 @@ class AssetPemanfaatan extends Model
     public function asset(): BelongsTo
     {
         return $this->belongsTo(Asset::class);
+    }
+
+    public function booking(): BelongsTo
+    {
+        return $this->belongsTo(Booking::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function payments(): HasMany

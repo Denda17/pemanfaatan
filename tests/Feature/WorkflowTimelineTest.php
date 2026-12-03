@@ -117,7 +117,7 @@ class WorkflowTimelineTest extends TestCase
         $this->document($booking, 'REQ_KEPUTUSAN_GUBERNUR', 'verified', '032/Kepgub/2026', now()->subDays($kepgubDaysAgo)->toDateString());
 
         if ($pks) {
-            $this->document($booking, 'REQ_PERJANJIAN_SEWA');
+            $this->document($booking, 'REQ_PERJANJIAN_SEWA', 'verified', '045/PKS/2026', now()->toDateString());
         }
 
         if ($paid && $scheme === 'sekaligus') {

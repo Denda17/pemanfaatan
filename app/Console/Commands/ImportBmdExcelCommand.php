@@ -269,7 +269,7 @@ class ImportBmdExcelCommand extends Command
 
             // Simpan / update Data Pemanfaatan
             if (! empty($mitra) && $mitra !== '-') {
-                AssetPemanfaatan::updateOrCreate(
+                AssetPemanfaatan::whereNull('booking_id')->updateOrCreate(
                     [
                         'asset_id' => $asset->id,
                     ],

@@ -1,0 +1,187 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\BookingResource\Pages\EditBooking;
+use App\Models\Asset;
+use App\Models\AssetPemanfaatan;
+use App\Models\Booking;
+use App\Models\BookingDocument;
+use App\Models\BookingRequirement;
+use App\Models\User;
+use App\Services\ContractIssuanceService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ContractIssuanceTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private User $applicant;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Notification::fake();
+        $this->applicant = User::factory()->create(['role' => 'peminat']);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    private function document(Booking $booking, string $kode, ?string $number = null, ?string $date = null): BookingDocument
+    {
+        return BookingDocument::create([
+            'booking_id' => $booking->id,
+            'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
+            'nomor_dokumen' => $number,
+            'tanggal_dokumen' => $date,
+            'file_path' => 'booking-documents/x.pdf',
+            'file_name' => 'x.pdf',
+            'file_size' => 100,
+            'status_verifikasi' => 'verified',
+        ]);
+    }
+
+    /**
+     * Booking skema sekaligus yang siap ditandatangani: Kepgub, PKS bernomor, dan bukti setor terverifikasi.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function signableBooking(array $overrides = [], ?string $pksNumber = '045/PKS/2026', ?string $pksDate = '2026-12-01'): Booking
+    {
+        $booking = Booking::create(array_merge([
+            'asset_id' => Asset::factory()->create(['status_ketersediaan' => 'proses_booking'])->id,
+            'user_id' => $this->applicant->id,
+            'nama_pemohon' => 'Pemohon Uji',
+            'email' => $this->applicant->email,
+            'nomor_whatsapp' => '081234567890',
+            'tipe_pemohon' => 'perorangan',
+            'nama_instansi' => 'Perorangan',
+            'rencana_peruntukan' => 'Usaha kuliner',
+            'durasi_sewa_tahun' => 3,
+            'skema_pembayaran' => 'sekaligus',
+            'status' => 'approved',
+            'tanggal_booking' => now()->subDays(30),
+        ], $overrides));
+
+        $this->document($booking, 'REQ_KEPUTUSAN_GUBERNUR', '032/Kepgub/2026', now()->subDays(10)->toDateString());
+        $this->document($booking, 'REQ_PERJANJIAN_SEWA', $pksNumber, $pksDate);
+        $this->document($booking, 'REQ_BUKTI_BAYAR');
+
+        return $booking;
+    }
+
+    private function sign(Booking $booking): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        Livewire::actingAs($admin)
+            ->test(EditBooking::class, ['record' => $booking->id])
+            ->fillForm(['status' => 'contract_signed'])
+            ->call('save');
+    }
+
+    public function test_signing_the_contract_issues_exactly_one_active_lease_with_the_right_data(): void
+    {
+        $booking = $this->signableBooking();
+
+        $this->sign($booking);
+
+        $this->assertSame('contract_signed', $booking->fresh()->status);
+        $this->assertSame(1, AssetPemanfaatan::where('booking_id', $booking->id)->count());
+
+        $lease = AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame($booking->asset_id, $lease->asset_id);
+        $this->assertSame($this->applicant->id, $lease->user_id);
+        $this->assertSame('Pemohon Uji', $lease->nama_mitra);
+        $this->assertSame('Perorangan', $lease->jenis_mitra);
+        $this->assertSame('081234567890', $lease->kontak_mitra);
+        $this->assertSame('Sekaligus', $lease->mekanisme_pembayaran);
+        $this->assertSame('045/PKS/2026', $lease->nomor_perjanjian);
+        $this->assertSame('032/Kepgub/2026', $lease->nomor_kepgub);
+        $this->assertSame('2026-12-01', $lease->tanggal_awal->toDateString());
+        $this->assertSame('2029-11-30', $lease->tanggal_akhir->toDateString());
+        $this->assertSame(3, $lease->jangka_waktu_tahun);
+        $this->assertSame('aktif', $lease->status_perpanjangan);
+        $this->assertSame('sewa_aktif', $lease->kategori_status);
+        $this->assertNull($lease->besaran_sewa_tahunan);
+        $this->assertNull($lease->total_sewa);
+        $this->assertSame('tersewa', $booking->asset->fresh()->status_ketersediaan);
+    }
+
+    public function test_saving_again_or_reissuing_never_creates_a_second_lease(): void
+    {
+        $booking = $this->signableBooking();
+        $this->sign($booking);
+
+        $booking->fresh()->update(['catatan_admin' => 'Disimpan ulang']);
+        app(ContractIssuanceService::class)->issueFromBooking($booking->fresh());
+
+        $this->assertSame(1, AssetPemanfaatan::where('booking_id', $booking->id)->count());
+    }
+
+    public function test_pks_without_number_and_date_blocks_signing_and_issues_no_lease(): void
+    {
+        $booking = $this->signableBooking(pksNumber: null, pksDate: null);
+
+        $this->sign($booking);
+
+        $this->assertSame('approved', $booking->fresh()->status);
+        $this->assertStringContainsString('Nomor dan tanggal penandatanganan PKS', (string) $booking->fresh()->transitionBlockReason('contract_signed'));
+        $this->assertSame(0, AssetPemanfaatan::where('booking_id', $booking->id)->count());
+    }
+
+    public function test_business_applicant_uses_company_name_and_partial_lease_is_described(): void
+    {
+        $booking = $this->signableBooking([
+            'tipe_pemohon' => 'badan_usaha',
+            'nama_instansi' => 'PT Maju Bersama',
+            'skema_pembayaran' => 'sekaligus',
+            'luas_diminta' => 400,
+            'keterangan_lokasi_sebagian' => 'Sisi timur dekat jalan',
+        ]);
+
+        $this->sign($booking);
+
+        $lease = AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('PT Maju Bersama', $lease->nama_mitra);
+        $this->assertSame('Swasta / Mitra', $lease->jenis_mitra);
+        $this->assertStringContainsString('Sewa sebagian: 400 m²', $lease->keterangan);
+        $this->assertStringContainsString('Sisi timur dekat jalan', $lease->keterangan);
+    }
+
+    public function test_issued_lease_is_monitored_and_closed_by_the_expiry_command(): void
+    {
+        $booking = $this->signableBooking(['durasi_sewa_tahun' => 1], pksDate: '2024-01-15');
+        $this->sign($booking);
+
+        Artisan::call('bmd:check-expiring-leases');
+
+        $this->assertSame('selesai', AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail()->status_perpanjangan);
+    }
+
+    public function test_excel_import_scope_does_not_overwrite_a_lease_issued_from_a_booking(): void
+    {
+        $booking = $this->signableBooking();
+        $this->sign($booking);
+        $lease = AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail();
+
+        AssetPemanfaatan::whereNull('booking_id')->updateOrCreate(
+            ['asset_id' => $booking->asset_id],
+            ['nama_mitra' => 'Mitra Dari Excel', 'jenis_pemanfaatan' => 'Sewa'],
+        );
+
+        $this->assertSame('Pemohon Uji', $lease->fresh()->nama_mitra);
+        $this->assertSame(2, AssetPemanfaatan::where('asset_id', $booking->asset_id)->count());
+    }
+}

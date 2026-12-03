@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Notifications\BookingStatusChangedNotification;
 use App\Notifications\BookingSubmittedNotification;
 use App\Notifications\NewBookingAdminNotification;
+use App\Services\ContractIssuanceService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -127,6 +129,10 @@ class Booking extends Model
             if ($booking->wasChanged('status')) {
                 $booking->asset?->syncBookingStatus();
                 $booking->syncUnitStatuses();
+
+                if ($booking->status === 'contract_signed') {
+                    app(ContractIssuanceService::class)->issueFromBooking($booking);
+                }
             }
         });
 
@@ -380,6 +386,11 @@ class Booking extends Model
     public function petugasUptd(): BelongsTo
     {
         return $this->belongsTo(User::class, 'petugas_uptd_id');
+    }
+
+    public function contract(): HasOne
+    {
+        return $this->hasOne(AssetPemanfaatan::class);
     }
 
     public function documents(): HasMany
@@ -834,6 +845,19 @@ class Booking extends Model
     /**
      * Dokumen Keputusan Gubernur (hasil tahap Persetujuan Gubernur).
      */
+    /**
+     * Dokumen PKS yang telah terverifikasi (tanggal penandatanganan terbaru bila lebih dari satu).
+     */
+    public function pksDocument(): ?BookingDocument
+    {
+        return $this->documents()
+            ->where('status_verifikasi', 'verified')
+            ->whereHas('requirement', fn (Builder $q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))
+            ->orderByDesc('tanggal_dokumen')
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public function kepgubDocument(): ?BookingDocument
     {
         // Bila ada lebih dari satu (mis. Kepgub baru setelah yang lama lewat batas): yang terverifikasi
@@ -902,13 +926,14 @@ class Booking extends Model
         }
 
         if ($newStatus === 'contract_signed' && $current !== 'contract_signed') {
-            $pksVerified = $this->documents()
-                ->where('status_verifikasi', 'verified')
-                ->whereHas('requirement', fn (Builder $q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))
-                ->exists();
+            $pks = $this->pksDocument();
 
-            if (! $pksVerified) {
+            if (! $pks) {
                 return 'Status "PKS Ditandatangani & Sewa Aktif" hanya dapat dipilih apabila dokumen Perjanjian Sewa (PKS) telah diunggah dan berstatus Terverifikasi.';
+            }
+
+            if (blank($pks->nomor_dokumen) || ! $pks->tanggal_dokumen) {
+                return 'Nomor dan tanggal penandatanganan PKS wajib diisi pada dokumen Perjanjian Sewa agar masa sewa dapat dihitung dan dipantau.';
             }
 
             if (! $this->isFirstPaymentSettled()) {

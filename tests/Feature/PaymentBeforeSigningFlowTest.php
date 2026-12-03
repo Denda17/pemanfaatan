@@ -84,9 +84,10 @@ class PaymentBeforeSigningFlowTest extends TestCase
             'tanggal_booking' => now()->subDays(30),
         ]);
 
-        foreach (['REQ_SURAT_PERMOHONAN', 'REQ_SURAT_PERNYATAAN', 'REQ_KTP', 'REQ_NPWP', 'REQ_PERJANJIAN_SEWA'] as $kode) {
+        foreach (['REQ_SURAT_PERMOHONAN', 'REQ_SURAT_PERNYATAAN', 'REQ_KTP', 'REQ_NPWP'] as $kode) {
             $this->document($booking, $kode);
         }
+        $this->document($booking, 'REQ_PERJANJIAN_SEWA', 'verified', '045/PKS/2026', now()->toDateString());
         $this->document($booking, 'REQ_KEPUTUSAN_GUBERNUR', 'verified', '032/Kepgub/2026', now()->subDays(10)->toDateString());
 
         return $booking;
