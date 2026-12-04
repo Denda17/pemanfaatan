@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\BookingResource\Pages\EditBooking;
+use App\Filament\Resources\BookingResource\RelationManagers\TerminPaymentsRelationManager;
 use App\Models\Asset;
 use App\Models\AssetPemanfaatan;
 use App\Models\AssetUnit;
 use App\Models\Booking;
 use App\Models\BookingDocument;
+use App\Models\BookingPayment;
 use App\Models\BookingRequirement;
 use App\Models\User;
 use Database\Seeders\DummyAssetSeeder;
@@ -116,9 +118,9 @@ class FullRentalFlowTest extends TestCase
     }
 
     /**
-     * Jalankan sisi admin dari berkas lengkap sampai PKS terbit, sambil menguji setiap gerbang.
+     * Sisi admin dari berkas lengkap sampai Keputusan Gubernur terbit (status approved).
      */
-    private function processToSignedContract(Booking $booking): void
+    private function processToApproved(Booking $booking): void
     {
         $this->assertSame('document_review', $this->changeStatus($booking, 'document_review'));
         $booking->documents()->update(['status_verifikasi' => 'verified']);
@@ -129,6 +131,14 @@ class FullRentalFlowTest extends TestCase
         $this->assertSame('governor_approval', $this->changeStatus($booking, 'approved'), 'Kepgub belum ada');
         $this->adminDocument($booking, 'REQ_KEPUTUSAN_GUBERNUR', '032/Kepgub/2026', now()->subDays(5)->toDateString());
         $this->assertSame('approved', $this->changeStatus($booking, 'approved'));
+    }
+
+    /**
+     * Jalankan sisi admin dari berkas lengkap sampai PKS terbit, sambil menguji setiap gerbang.
+     */
+    private function processToSignedContract(Booking $booking): void
+    {
+        $this->processToApproved($booking);
 
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'PKS dan pembayaran belum ada');
         $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA');
@@ -166,7 +176,7 @@ class FullRentalFlowTest extends TestCase
         $this->assertEquals(400, $booking->luas_diminta);
         $this->assertSame('proses_booking', $asset->fresh()->status_ketersediaan);
 
-        $this->get(route('booking.status', $booking->kode_booking))->assertOk();
+        $this->actingAs($user)->get(route('booking.status', $booking->kode_booking))->assertOk();
         $this->uploadApplicantFiles($booking);
 
         $this->processToSignedContract($booking);
@@ -174,7 +184,7 @@ class FullRentalFlowTest extends TestCase
         // Perilaku sewa sebagian: 400 dari 1000 m² disewa, sisa 600 m² tetap dapat ditawarkan.
         $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan);
         $this->assertEquals(600, $asset->fresh()->remainingArea());
-        $this->get(route('booking.status', $booking->kode_booking))->assertOk()->assertSee('PKS');
+        $this->actingAs($user)->get(route('booking.status', $booking->kode_booking))->assertOk()->assertSee('PKS');
     }
 
     public function test_partial_area_beyond_the_asset_is_rejected_at_submission(): void
@@ -212,5 +222,60 @@ class FullRentalFlowTest extends TestCase
 
         $this->assertSame('tersewa', $chosen->fresh()->status_ketersediaan);
         $this->assertNotSame('tersewa', $other->fresh()->status_ketersediaan);
+    }
+
+    public function test_installment_scheme_runs_from_registration_to_signed_contract_through_termin_one(): void
+    {
+        $asset = Asset::where('kode_aset', 'DUMMY-002')->firstOrFail();
+        $user = $this->registerAndLogin();
+
+        $this->post(route('booking.store', $asset->slug), $this->bookingPayload(['skema_pembayaran' => 'bertahap']))
+            ->assertSessionHasNoErrors();
+
+        $booking = Booking::where('user_id', $user->id)->firstOrFail();
+        $this->uploadApplicantFiles($booking);
+        $this->processToApproved($booking);
+
+        $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA', '045/PKS/2026', now()->toDateString());
+        $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'termin 1 belum dibayar');
+
+        $this->actingAs($user)->post(route('booking.upload-dokumen', $booking->kode_booking), [
+            'booking_requirement_id' => BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->firstOrFail()->id,
+            'dokumen_file' => UploadedFile::fake()->create('bukti-termin-1.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $payment = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail();
+        $this->assertSame('pending_verifikasi', $payment->status_pembayaran);
+        $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'termin 1 belum disahkan');
+
+        Livewire::actingAs($this->admin)
+            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
+            ->callTableAction('verifikasi_lunas', $payment);
+
+        $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed'));
+        $this->assertSame('tersewa', $asset->fresh()->status_ketersediaan);
+    }
+
+    public function test_rejection_midway_records_the_reason_and_reopens_the_asset(): void
+    {
+        $asset = Asset::where('kode_aset', 'DUMMY-003')->firstOrFail();
+        $user = $this->registerAndLogin();
+
+        $this->post(route('booking.store', $asset->slug), $this->bookingPayload())->assertSessionHasNoErrors();
+
+        $booking = Booking::where('user_id', $user->id)->firstOrFail();
+        $this->uploadApplicantFiles($booking);
+        $this->assertSame('document_review', $this->changeStatus($booking, 'document_review'));
+        $this->assertSame('proses_booking', $asset->fresh()->status_ketersediaan);
+
+        Livewire::actingAs($this->admin)
+            ->test(EditBooking::class, ['record' => $booking->id])
+            ->fillForm(['status' => 'rejected', 'alasan_penolakan' => 'Peruntukan tidak sesuai.'])
+            ->call('save');
+
+        $this->assertSame('rejected', $booking->fresh()->status);
+        $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan);
+
+        $this->actingAs($user)->get(route('booking.status', $booking->kode_booking))->assertOk()->assertSee('Peruntukan tidak sesuai.');
     }
 }
