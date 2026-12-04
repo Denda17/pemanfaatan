@@ -33,3 +33,15 @@ Schedule::command('bmd:check-booking-deadlines')
     ->everyTenMinutes()
     ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/bmd-booking-deadlines.log'));
+
+/*
+|--------------------------------------------------------------------------
+| Pengingat Batas 3 Bulan Penandatanganan PKS
+|--------------------------------------------------------------------------
+| Sejak Keputusan Gubernur terbit, PKS harus ditandatangani dalam 3 bulan.
+| Pemohon dan petugas diingatkan pada H-30, H-14, H-7, dan saat batas terlewat.
+*/
+Schedule::command('bmd:send-signing-reminders')
+    ->dailyAt('07:00')
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/bmd-signing-reminders.log'));

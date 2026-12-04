@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -43,6 +44,7 @@ class Booking extends Model
         'skema_pembayaran',
         'proposal_bisnis_path',
         'status',
+        'signing_reminder_stage',
         'catatan_admin',
         'alasan_penolakan',
         'tanggal_booking',
@@ -63,6 +65,7 @@ class Booking extends Model
 
     protected $casts = [
         'durasi_sewa_tahun' => 'integer',
+        'signing_reminder_stage' => 'integer',
         'luas_diminta' => 'decimal:2',
         'selected_unit_ids' => 'array',
         'tanggal_booking' => 'datetime',
@@ -1280,7 +1283,7 @@ class Booking extends Model
      * Bila muat, masing-masing diproses sendiri dan mendapat PKS sendiri. Kecocokan lokasi bagian yang diminta
      * tetap diperiksa petugas pada tahap survei karena lokasi hanya berupa keterangan teks.
      *
-     * @param  \Illuminate\Support\Collection<int, Booking>  $bookings
+     * @param  Collection<int, Booking>  $bookings
      */
     private static function partialRequestsFitTogether(Asset $asset, $bookings): bool
     {
