@@ -355,7 +355,7 @@
                 Pusat Bantuan & Konsultasi Regulasi
             </span>
             <h3 class="text-xl sm:text-2xl font-black tracking-tight leading-snug">
-                Butuh Penjelasan Klausul PKS, KDKMP, SOP, atau Simulasi Retribusi Sewa?
+                Butuh Penjelasan Klausul PKS, KDKMP, SOP, atau Simulasi Tarif Sewa?
             </h3>
             <p class="text-xs sm:text-sm text-emerald-100 mt-2 font-normal leading-relaxed">
                 Tim UPTD Pengamanan dan Pemanfaatan Aset BPKAD Jabar siap memberikan pendampingan hukum dan simulasi resmi sesuai ketentuan peraturan perundang-undangan.

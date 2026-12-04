@@ -385,7 +385,7 @@
                                 <!-- Card Bottom Action Area: Clean 2-Row Layout (No Button Overflow) -->
                                 <div class="mt-3.5 pt-3 border-t border-gray-100 space-y-2.5">
                                     <div class="flex items-baseline justify-between gap-1">
-                                        <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Tarif Retribusi</span>
+                                        <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Estimasi Tarif Sewa</span>
                                         <span class="text-xs font-black text-emerald-700 tracking-tight">
                                             Rp {{ number_format($unit->tarif_tahunan, 0, ',', '.') }}<span class="text-[10px] font-normal text-gray-400">/thn</span>
                                         </span>
@@ -543,8 +543,8 @@
                 <!-- Price Card (Behance High-End Clean Aesthetic) -->
                 <div class="bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 text-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-emerald-700/20 border border-emerald-500/30 relative overflow-hidden">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs uppercase font-extrabold tracking-wider text-emerald-100">Estimasi Retribusi Sewa</span>
-                        <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/30">Resmi</span>
+                        <span class="text-xs uppercase font-extrabold tracking-wider text-emerald-100">Estimasi Tarif Sewa</span>
+                        <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/30">Indikatif</span>
                     </div>
 
                     <div class="text-2xl sm:text-3xl font-black mt-1 tracking-tight text-white">
@@ -558,7 +558,7 @@
                     </div>
 
                     <p class="text-[11px] text-emerald-100/90 mt-3 leading-relaxed border-t border-white/20 pt-3 font-medium">
-                        *Tarif sewa definitif ditetapkan secara resmi berdasarkan formula Permendagri No. 7 Tahun 2024.
+                        *Nilai sewa definitif ditetapkan dalam Keputusan Gubernur dan Perjanjian Sewa (PKS) berdasarkan formula Permendagri No. 7 Tahun 2024.
                     </p>
                 </div>
 
@@ -630,7 +630,7 @@
                         </div>
                         <div class="flex items-baseline justify-between pt-0.5">
                             <div>
-                                <span class="block text-[11px] font-bold text-gray-800">Estimasi Retribusi Sewa:</span>
+                                <span class="block text-[11px] font-bold text-gray-800">Estimasi Tarif Sewa:</span>
                                 <span id="hasil-durasi-label" class="text-[9.5px] text-gray-500 font-medium leading-none">Total untuk 1 Tahun</span>
                             </div>
                             <div class="text-right">
@@ -754,7 +754,7 @@
 
                                     <!-- Total Price Summary for selected units -->
                                     <div id="selected-units-summary" class="hidden pt-2.5 border-t border-emerald-200 text-xs flex items-center justify-between font-bold">
-                                        <span class="text-gray-600">Total Tarif Retribusi Pokok:</span>
+                                        <span class="text-gray-600">Total Estimasi Tarif Sewa:</span>
                                         <span id="selected-units-total-price" class="text-sm font-black text-emerald-800">Rp 0</span>
                                     </div>
                                 </div>
@@ -905,7 +905,7 @@
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 mb-1.5 flex items-center justify-between">
                                     <span>Skema Pembayaran <span class="text-rose-500">*</span></span>
-                                    <span class="text-[10px] text-gray-400">Pilih skema retribusi sewa</span>
+                                    <span class="text-[10px] text-gray-400">Pilih skema pembayaran sewa</span>
                                 </label>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                     <label class="relative flex items-start gap-3 p-3 rounded-2xl border border-gray-200 bg-gray-50/60 hover:bg-emerald-50/40 hover:border-emerald-300 transition cursor-pointer select-none group has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/60 has-[:checked]:ring-1 has-[:checked]:ring-emerald-500">
