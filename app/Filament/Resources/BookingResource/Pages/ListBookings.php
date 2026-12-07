@@ -25,12 +25,13 @@ class ListBookings extends ListRecords
     public function getTabs(): array
     {
         $baruCount = Booking::where('status', 'pending')->count();
-        $verifikasiCount = Booking::where('status', 'document_review')
-            ->orWhereHas('documents', fn (Builder $q) => $q->where('status_verifikasi', 'pending'))
-            ->count();
+        $verifikasiCount = Booking::stillOpen()->where(function (Builder $q): void {
+            $q->where('status', 'document_review')
+                ->orWhereHas('documents', fn (Builder $dq) => $dq->where('status_verifikasi', 'pending'));
+        })->count();
         $bcCount = Booking::where('status', 'beauty_contest')->count();
-        $mintaKodeCount = Booking::whereHas('payments', fn (Builder $q) => $q->where('status_pembayaran', 'kode_diminta'))->count();
-        $verifBayarCount = Booking::whereHas('payments', function (Builder $q): void {
+        $mintaKodeCount = Booking::stillOpen()->whereHas('payments', fn (Builder $q) => $q->where('status_pembayaran', 'kode_diminta'))->count();
+        $verifBayarCount = Booking::stillOpen()->whereHas('payments', function (Builder $q): void {
             $q->where('status_pembayaran', 'pending_verifikasi')
                 ->orWhere(function (Builder $sub): void {
                     $sub->where('status_pembayaran', '!=', 'lunas')
@@ -52,7 +53,7 @@ class ListBookings extends ListRecords
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge($verifikasiCount > 0 ? $verifikasiCount : null)
                 ->badgeColor('primary')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where(function (Builder $q): void {
+                ->modifyQueryUsing(fn (Builder $query) => $query->stillOpen()->where(function (Builder $q): void {
                     $q->where('status', 'document_review')
                         ->orWhereHas('documents', fn (Builder $dq) => $dq->where('status_verifikasi', 'pending'));
                 })),
@@ -67,13 +68,13 @@ class ListBookings extends ListRecords
                 ->icon('heroicon-m-qr-code')
                 ->badge($mintaKodeCount > 0 ? $mintaKodeCount : null)
                 ->badgeColor('info')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereHas('payments', fn (Builder $q) => $q->where('status_pembayaran', 'kode_diminta'))),
+                ->modifyQueryUsing(fn (Builder $query) => $query->stillOpen()->whereHas('payments', fn (Builder $q) => $q->where('status_pembayaran', 'kode_diminta'))),
 
             'verifikasi_bayar' => Tab::make('Setoran & Jatuh Tempo')
                 ->icon('heroicon-m-banknotes')
                 ->badge($verifBayarCount > 0 ? $verifBayarCount : null)
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereHas('payments', function (Builder $q): void {
+                ->modifyQueryUsing(fn (Builder $query) => $query->stillOpen()->whereHas('payments', function (Builder $q): void {
                     $q->where('status_pembayaran', 'pending_verifikasi')
                         ->orWhere(function (Builder $sub): void {
                             $sub->where('status_pembayaran', '!=', 'lunas')
@@ -87,7 +88,7 @@ class ListBookings extends ListRecords
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['governor_approval', 'approved', 'contract_signed'])),
 
             'arsip' => Tab::make('Ditolak / Gugur')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['rejected', 'expired', 'cancelled'])),
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', Booking::CLOSED_STATUSES)),
         ];
     }
 }

@@ -27,17 +27,21 @@ class ActionInboxWidget extends BaseWidget
     protected function getStats(): array
     {
         $newBookingsCount = Booking::where('status', 'pending')->count();
-        $pendingDocsCount = BookingDocument::where('status_verifikasi', 'pending')->count();
-        $totalVerificationQueue = Booking::where('status', 'pending')
-            ->orWhereHas('documents', fn ($q) => $q->where('status_verifikasi', 'pending'))
+        $pendingDocsCount = BookingDocument::where('status_verifikasi', 'pending')
+            ->whereHas('booking', fn ($q) => $q->stillOpen())
             ->count();
+        $totalVerificationQueue = Booking::stillOpen()->where(function ($q): void {
+            $q->where('status', 'pending')
+                ->orWhereHas('documents', fn ($dq) => $dq->where('status_verifikasi', 'pending'));
+        })->count();
 
-        $requestedCodesCount = BookingPayment::where('status_pembayaran', 'kode_diminta')->count();
+        $requestedCodesCount = BookingPayment::where('status_pembayaran', 'kode_diminta')->whereHas('booking', fn ($q) => $q->stillOpen())->count();
 
-        $pendingPaymentProofsCount = BookingPayment::where('status_pembayaran', 'pending_verifikasi')->count();
+        $pendingPaymentProofsCount = BookingPayment::where('status_pembayaran', 'pending_verifikasi')->whereHas('booking', fn ($q) => $q->stillOpen())->count();
         $overdueTerminsCount = BookingPayment::where('status_pembayaran', '!=', 'lunas')
             ->whereNotNull('tanggal_jatuh_tempo')
             ->whereDate('tanggal_jatuh_tempo', '<', today())
+            ->whereHas('booking', fn ($q) => $q->stillOpen())
             ->count();
 
         $beautyContestCount = Booking::where('status', 'beauty_contest')->count();

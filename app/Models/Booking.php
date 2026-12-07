@@ -79,6 +79,13 @@ class Booking extends Model
     ];
 
     /**
+     * Status akhir negatif: pengajuan sudah ditutup dan tidak lagi masuk antrean kerja admin.
+     *
+     * @var array<int, string>
+     */
+    public const CLOSED_STATUSES = ['rejected', 'expired', 'cancelled'];
+
+    /**
      * Transisi status yang diizinkan bagi petugas (admin). Perpindahan ke 'beauty_contest' dan penetapan
      * pemenang dilakukan sistem/aksi khusus, bukan lewat pemilih status manual.
      *
@@ -411,6 +418,14 @@ class Booking extends Model
     public function contract(): HasOne
     {
         return $this->hasOne(AssetPemanfaatan::class);
+    }
+
+    /**
+     * Pengajuan yang belum ditutup (belum ditolak, kedaluwarsa, atau dibatalkan).
+     */
+    public function scopeStillOpen(Builder $query): Builder
+    {
+        return $query->whereNotIn('status', self::CLOSED_STATUSES);
     }
 
     /**

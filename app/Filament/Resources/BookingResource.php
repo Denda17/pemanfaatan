@@ -59,7 +59,7 @@ class BookingResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getModel()::where(function (Builder $query): void {
+        $count = static::getModel()::stillOpen()->where(function (Builder $query): void {
             $query->where('status', 'pending')
                 ->orWhere(function (Builder $q): void {
                     $q->where('status', 'beauty_contest')
