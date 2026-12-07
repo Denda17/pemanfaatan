@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -124,9 +125,12 @@ class LaporanSewaExporter
         $firstRow = 2;
         $lastRow = $dataRowCount + 1;
 
-        $labelCol = array_search('Objek Sewa', $headers, true);
-        $sheet->setCellValueExplicit([($labelCol === false ? 0 : $labelCol) + 1, $totalRow], 'TOTAL', DataType::TYPE_STRING);
-        $sheet->getStyle([($labelCol === false ? 0 : $labelCol) + 1, $totalRow])->getFont()->setBold(true);
+        // Label di kolom tepat sebelum kolom nilai pertama, supaya terbaca "TOTAL | jumlah | jumlah".
+        $firstValueCol = array_search('Nilai Sewa per Tahun (Rp)', $headers, true);
+        $labelCol = $firstValueCol === false || $firstValueCol === 0 ? 0 : $firstValueCol - 1;
+        $sheet->setCellValueExplicit([$labelCol + 1, $totalRow], 'TOTAL', DataType::TYPE_STRING);
+        $sheet->getStyle([$labelCol + 1, $totalRow])->getFont()->setBold(true);
+        $sheet->getStyle([$labelCol + 1, $totalRow])->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
 
         foreach (['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)'] as $header) {
             $col = array_search($header, $headers, true);

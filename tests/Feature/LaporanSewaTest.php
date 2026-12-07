@@ -267,7 +267,7 @@ class LaporanSewaTest extends TestCase
         $totalRow = $table[3];
 
         $this->assertCount(4, $table);
-        $this->assertContains('TOTAL', $totalRow);
+        $this->assertSame('TOTAL', $totalRow[$headers['Estimasi Tarif Saat PKS (Rp)']]);
         $this->assertEquals(80000000, $sheet->getCell([$headers['Nilai Sewa per Tahun (Rp)'] + 1, 4])->getCalculatedValue());
         $this->assertEquals(190000000, $sheet->getCell([$headers['Total Nilai Kontrak (Rp)'] + 1, 4])->getCalculatedValue());
     }
