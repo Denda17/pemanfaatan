@@ -249,6 +249,29 @@ class LaporanSewaTest extends TestCase
         }
     }
 
+    public function test_export_ends_with_a_total_row_summing_the_value_columns(): void
+    {
+        $first = $this->lease(['nama_mitra' => 'LSTEST Satu', 'besaran_sewa_tahunan' => 50000000, 'total_sewa' => 100000000]);
+        $second = $this->lease(['nama_mitra' => 'LSTEST Dua', 'besaran_sewa_tahunan' => 30000000, 'total_sewa' => 90000000]);
+        $exporter = app(LaporanSewaExporter::class);
+
+        $xlsx = $exporter->toXlsx($exporter->rows(AssetPemanfaatan::query()->whereIn('id', [$first->id, $second->id])));
+
+        $path = tempnam(sys_get_temp_dir(), 'lap').'.xlsx';
+        file_put_contents($path, $xlsx);
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        unlink($path);
+
+        $table = $sheet->toArray();
+        $headers = array_flip(array_filter($table[0]));
+        $totalRow = $table[3];
+
+        $this->assertCount(4, $table);
+        $this->assertContains('TOTAL', $totalRow);
+        $this->assertEquals(80000000, $sheet->getCell([$headers['Nilai Sewa per Tahun (Rp)'] + 1, 4])->getCalculatedValue());
+        $this->assertEquals(190000000, $sheet->getCell([$headers['Total Nilai Kontrak (Rp)'] + 1, 4])->getCalculatedValue());
+    }
+
     public function test_exported_text_is_never_treated_as_a_formula(): void
     {
         $lease = $this->lease(['nama_mitra' => '=HYPERLINK("http://contoh.test","klik")']);

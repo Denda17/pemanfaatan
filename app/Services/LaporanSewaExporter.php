@@ -4,9 +4,12 @@ namespace App\Services;
 
 use App\Models\AssetPemanfaatan;
 use Illuminate\Database\Eloquent\Builder;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
@@ -101,9 +104,44 @@ class LaporanSewaExporter
             }
         }
 
+        if ($rows !== []) {
+            $this->appendTotalRow($sheet, $headers, count($rows));
+        }
+
         $sheet->freezePane('A2');
 
         return $spreadsheet;
+    }
+
+    /**
+     * Baris TOTAL di bawah data: jumlah nilai sewa per tahun dan total nilai kontrak (rumus SUM agar tetap hidup di Excel).
+     *
+     * @param  array<int, string>  $headers
+     */
+    private function appendTotalRow(Worksheet $sheet, array $headers, int $dataRowCount): void
+    {
+        $totalRow = $dataRowCount + 2;
+        $firstRow = 2;
+        $lastRow = $dataRowCount + 1;
+
+        $labelCol = array_search('Objek Sewa', $headers, true);
+        $sheet->setCellValueExplicit([($labelCol === false ? 0 : $labelCol) + 1, $totalRow], 'TOTAL', DataType::TYPE_STRING);
+        $sheet->getStyle([($labelCol === false ? 0 : $labelCol) + 1, $totalRow])->getFont()->setBold(true);
+
+        foreach (['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)'] as $header) {
+            $col = array_search($header, $headers, true);
+
+            if ($col === false) {
+                continue;
+            }
+
+            $letter = Coordinate::stringFromColumnIndex($col + 1);
+            $cell = [$col + 1, $totalRow];
+            $sheet->setCellValue($cell, "=SUM({$letter}{$firstRow}:{$letter}{$lastRow})");
+            $sheet->getStyle($cell)->getFont()->setBold(true);
+            $sheet->getStyle($cell)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
+            $sheet->getStyle($cell)->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
+        }
     }
 
     /**
