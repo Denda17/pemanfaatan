@@ -240,6 +240,13 @@ class LaporanSewaTest extends TestCase
 
         $withContact = app(LaporanSewaExporter::class)->rows($query(), withContact: true);
         $this->assertSame('081200000001', $withContact[0]['Kontak Penyewa']);
+
+        foreach ([$withoutContact, $withContact] as $rows) {
+            $this->assertSame(
+                ['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)'],
+                array_slice(array_keys($rows[0]), -2),
+            );
+        }
     }
 
     public function test_exported_text_is_never_treated_as_a_formula(): void

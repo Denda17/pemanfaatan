@@ -39,20 +39,22 @@ class LaporanSewaExporter
                     'Mulai' => $lease->tanggal_awal?->format('d/m/Y'),
                     'Berakhir' => $lease->tanggal_akhir?->format('d/m/Y'),
                     'Durasi (Tahun)' => $lease->jangka_waktu_tahun,
-                    'Skema Pembayaran' => $lease->mekanisme_pembayaran,
-                    'Nilai Sewa per Tahun (Rp)' => $lease->besaran_sewa_tahunan !== null ? (float) $lease->besaran_sewa_tahunan : null,
-                    'Total Nilai Kontrak (Rp)' => $lease->total_sewa !== null ? (float) $lease->total_sewa : null,
-                    'Estimasi Tarif Saat PKS (Rp)' => $lease->estimasi_tarif_tahunan_saat_pks !== null ? (float) $lease->estimasi_tarif_tahunan_saat_pks : null,
-                    'Nomor Kepgub' => $lease->nomor_kepgub,
-                    'Nomor PKS' => $lease->nomor_perjanjian,
                     'Status' => AssetPemanfaatan::REPORT_STATUSES[$lease->status_laporan] ?? $lease->status_laporan,
+                    'Nomor PKS' => $lease->nomor_perjanjian,
+                    'Nomor Kepgub' => $lease->nomor_kepgub,
+                    'Skema Pembayaran' => $lease->mekanisme_pembayaran,
                     'Asal Data' => $lease->asal_data_label,
-                    'Keterangan' => $lease->keterangan,
                 ];
 
                 if ($withContact) {
                     $row['Kontak Penyewa'] = $lease->kontak_mitra;
                 }
+
+                // Kolom nilai selalu di ujung kanan, sama seperti urutan tabel di panel.
+                $row['Keterangan'] = $lease->keterangan;
+                $row['Estimasi Tarif Saat PKS (Rp)'] = $lease->estimasi_tarif_tahunan_saat_pks !== null ? (float) $lease->estimasi_tarif_tahunan_saat_pks : null;
+                $row['Nilai Sewa per Tahun (Rp)'] = $lease->besaran_sewa_tahunan !== null ? (float) $lease->besaran_sewa_tahunan : null;
+                $row['Total Nilai Kontrak (Rp)'] = $lease->total_sewa !== null ? (float) $lease->total_sewa : null;
 
                 return $row;
             })
