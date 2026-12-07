@@ -161,6 +161,7 @@ class DocumentsRelationManager extends RelationManager
                         'pending' => 'Sedang Ditelaah',
                         'revision' => 'Perlu Perbaikan / Kurang',
                         'rejected' => 'Tidak Memenuhi Syarat (TMS)',
+                        'not_processed' => 'Tidak Diproses (pengajuan ditutup)',
                     ])
                     ->default('verified')
                     ->required(),
@@ -233,7 +234,7 @@ class DocumentsRelationManager extends RelationManager
                         'verified' => 'success',
                         'pending' => 'warning',
                         'revision' => 'danger',
-                        'rejected' => 'gray',
+                        'rejected', 'not_processed' => 'gray',
                         default => 'secondary',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
@@ -241,6 +242,7 @@ class DocumentsRelationManager extends RelationManager
                         'pending' => 'Menunggu',
                         'revision' => 'Revisi',
                         'rejected' => 'TMS',
+                        'not_processed' => 'Tidak Diproses',
                         default => $state,
                     }),
 
@@ -263,6 +265,7 @@ class DocumentsRelationManager extends RelationManager
                         'pending' => 'Menunggu',
                         'revision' => 'Revisi',
                         'rejected' => 'TMS',
+                        'not_processed' => 'Tidak Diproses',
                     ]),
             ])
             ->headerActions([

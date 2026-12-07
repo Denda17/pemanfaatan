@@ -145,6 +145,12 @@ class Booking extends Model
                 $booking->syncUnitStatuses();
                 $booking->asset?->syncBookingStatus();
 
+                if (in_array($booking->status, self::CLOSED_STATUSES, true)) {
+                    $booking->documents()
+                        ->where('status_verifikasi', 'pending')
+                        ->update(['status_verifikasi' => 'not_processed']);
+                }
+
                 if ($booking->status === 'contract_signed') {
                     app(ContractIssuanceService::class)->issueFromBooking($booking);
                 }

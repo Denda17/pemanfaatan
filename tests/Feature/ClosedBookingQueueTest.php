@@ -97,4 +97,23 @@ class ClosedBookingQueueTest extends TestCase
         $booking->update(['status' => 'rejected']);
         $this->assertSame($baseline, (int) (BookingResource::getNavigationBadge() ?? 0));
     }
+
+    public function test_rejecting_a_booking_marks_its_pending_documents_as_not_processed_but_keeps_reviewed_ones(): void
+    {
+        $booking = $this->bookingWith('document_review');
+        $reviewed = BookingDocument::create([
+            'booking_id' => $booking->id,
+            'booking_requirement_id' => BookingRequirement::orderByDesc('id')->firstOrFail()->id,
+            'file_path' => 'booking-documents/y.pdf',
+            'file_name' => 'y.pdf',
+            'file_size' => 100,
+            'status_verifikasi' => 'verified',
+        ]);
+
+        $booking->update(['status' => 'rejected']);
+
+        $this->assertSame(0, $booking->documents()->where('status_verifikasi', 'pending')->count());
+        $this->assertSame(1, $booking->documents()->where('status_verifikasi', 'not_processed')->count());
+        $this->assertSame('verified', $reviewed->fresh()->status_verifikasi);
+    }
 }
