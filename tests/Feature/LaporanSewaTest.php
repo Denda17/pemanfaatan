@@ -190,21 +190,18 @@ class LaporanSewaTest extends TestCase
         $page->searchTable('seni rupa khusus')->assertCanSeeTableRecords([$byPurpose])->assertCanNotSeeTableRecords([$byName, $other]);
     }
 
-    public function test_values_and_contacts_are_visible_only_to_the_head_of_the_unit(): void
+    public function test_values_and_contacts_are_available_to_every_active_admin(): void
     {
         $lease = $this->lease();
 
-        $regular = $this->page($this->admin())->removeTableFilter('periode');
-        $regular->assertSuccessful()
-            ->assertTableColumnHidden('besaran_sewa_tahunan')
-            ->assertTableColumnHidden('total_sewa')
-            ->assertTableColumnHidden('kontak_mitra');
-
-        $head = $this->page($this->admin(kepala: true))->removeTableFilter('periode');
-        $head->assertSuccessful()
-            ->assertCanSeeTableRecords([$lease])
-            ->assertTableColumnVisible('besaran_sewa_tahunan')
-            ->assertTableColumnVisible('total_sewa');
+        foreach ([$this->admin(), $this->admin(kepala: true)] as $user) {
+            $this->page($user)->removeTableFilter('periode')
+                ->assertSuccessful()
+                ->assertCanSeeTableRecords([$lease])
+                ->assertTableColumnVisible('besaran_sewa_tahunan')
+                ->assertTableColumnVisible('total_sewa')
+                ->assertTableColumnVisible('kontak_mitra');
+        }
     }
 
     public function test_summary_row_renders_with_leases_that_have_no_value(): void
@@ -215,16 +212,16 @@ class LaporanSewaTest extends TestCase
         $this->page($this->admin(kepala: true))->removeTableFilter('periode')->assertSuccessful();
     }
 
-    public function test_export_action_is_only_for_the_head_and_downloads_a_file(): void
+    public function test_every_active_admin_can_export_and_download_a_file(): void
     {
         $this->lease();
 
-        $this->page($this->admin())->assertActionHidden('ekspor_excel');
-
-        $this->page($this->admin(kepala: true))
-            ->assertActionVisible('ekspor_excel')
-            ->callAction('ekspor_excel', data: ['sertakan_kontak' => false])
-            ->assertFileDownloaded();
+        foreach ([$this->admin(), $this->admin(kepala: true)] as $user) {
+            $this->page($user)
+                ->assertActionVisible('ekspor_excel')
+                ->callAction('ekspor_excel', data: ['sertakan_kontak' => false])
+                ->assertFileDownloaded();
+        }
     }
 
     public function test_exporter_follows_the_filtered_query_and_adds_contacts_only_on_request(): void
@@ -264,10 +261,11 @@ class LaporanSewaTest extends TestCase
         $this->assertSame('=HYPERLINK("http://contoh.test","klik")', $cell->getValue());
     }
 
-    public function test_only_the_head_may_view_lease_report_values(): void
+    public function test_only_active_admins_may_view_lease_report_values(): void
     {
+        $this->assertTrue($this->admin()->canViewLeaseReportValues());
         $this->assertTrue($this->admin(kepala: true)->canViewLeaseReportValues());
-        $this->assertFalse($this->admin()->canViewLeaseReportValues());
+        $this->assertFalse(User::factory()->create(['role' => 'admin', 'is_active' => false])->canViewLeaseReportValues());
         $this->assertFalse(User::factory()->create(['role' => 'peminat'])->canViewLeaseReportValues());
     }
 }
