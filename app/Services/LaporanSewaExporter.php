@@ -24,6 +24,8 @@ class LaporanSewaExporter
 
     private const WRAPPED_COLUMN_WIDTH = 45;
 
+    private const AREA_COLUMNS = ['Luas Tanah (m²)', 'Luas Bangunan (m²)', 'Luas Disewa (m²)'];
+
     private const MONEY_COLUMNS = ['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)', 'Estimasi Tarif Saat PKS (Rp)'];
 
     /**
@@ -61,6 +63,9 @@ class LaporanSewaExporter
 
                 // Kolom nilai selalu di ujung kanan, sama seperti urutan tabel di panel.
                 $row['Keterangan'] = $lease->keterangan;
+                $row['Luas Tanah (m²)'] = $this->area($lease->asset?->luas_tanah);
+                $row['Luas Bangunan (m²)'] = $this->area($lease->asset?->luas_bangunan);
+                $row['Luas Disewa (m²)'] = $this->area($lease->luas_disewa);
                 $row['Estimasi Tarif Saat PKS (Rp)'] = $lease->estimasi_tarif_tahunan_saat_pks !== null ? (float) $lease->estimasi_tarif_tahunan_saat_pks : null;
                 $row['Nilai Sewa per Tahun (Rp)'] = $lease->besaran_sewa_tahunan !== null ? (float) $lease->besaran_sewa_tahunan : null;
                 $row['Total Nilai Kontrak (Rp)'] = $lease->total_sewa !== null ? (float) $lease->total_sewa : null;
@@ -68,6 +73,11 @@ class LaporanSewaExporter
                 return $row;
             })
             ->all();
+    }
+
+    private function area(mixed $value): ?float
+    {
+        return $value !== null && (float) $value > 0 ? (float) $value : null;
     }
 
     /**
@@ -105,6 +115,10 @@ class LaporanSewaExporter
 
                 if (is_int($value) || is_float($value)) {
                     $sheet->setCellValueExplicit($cell, $value, DataType::TYPE_NUMERIC);
+
+                    if (in_array($header, self::AREA_COLUMNS, true)) {
+                        $sheet->getStyle($cell)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
+                    }
 
                     if (in_array($header, self::MONEY_COLUMNS, true)) {
                         $sheet->getStyle($cell)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);

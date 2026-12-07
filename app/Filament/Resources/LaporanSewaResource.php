@@ -45,6 +45,11 @@ class LaporanSewaResource extends Resource
         return (bool) Auth::user()?->canViewLeaseReportValues();
     }
 
+    private static function area(mixed $state): string
+    {
+        return $state === null || $state === '' || (float) $state <= 0 ? '—' : rtrim(rtrim(number_format((float) $state, 2, ',', '.'), '0'), ',').' m²';
+    }
+
     private static function rupiah(mixed $state): string
     {
         return $state === null || $state === '' ? '—' : 'Rp '.number_format((float) $state, 0, ',', '.');
@@ -95,6 +100,28 @@ class LaporanSewaResource extends Resource
                     ->limit(50)
                     ->tooltip(fn (AssetPemanfaatan $record): ?string => $record->peruntukan)
                     ->extraHeaderAttributes(['style' => 'min-width: 10rem']),
+
+                Tables\Columns\TextColumn::make('asset.luas_tanah')
+                    ->label('Luas Tanah')
+                    ->formatStateUsing(fn ($state): string => static::area($state))
+                    ->alignEnd()
+                    ->extraHeaderAttributes(['style' => 'min-width: 6.5rem'])
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('asset.luas_bangunan')
+                    ->label('Luas Bangunan')
+                    ->formatStateUsing(fn ($state): string => static::area($state))
+                    ->alignEnd()
+                    ->extraHeaderAttributes(['style' => 'min-width: 6.5rem'])
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('luas_disewa')
+                    ->label('Luas Disewa')
+                    ->state(fn (AssetPemanfaatan $record): ?float => $record->luas_disewa)
+                    ->formatStateUsing(fn ($state): string => static::area($state))
+                    ->alignEnd()
+                    ->extraHeaderAttributes(['style' => 'min-width: 6.5rem'])
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('tanggal_awal')
                     ->label('Masa Sewa')

@@ -97,6 +97,35 @@ class AssetPemanfaatan extends Model
         $booking->recordStatusHistory($booking->status, $booking->status);
     }
 
+    /**
+     * Luas (m²) yang benar-benar disewa menurut permohonan: luas sebagian bila diisi, jumlah luas unit
+     * yang dipilih, atau luas seluruh objek. Kontrak impor lama (tanpa permohonan) dikosongkan, tidak ditebak.
+     */
+    public function getLuasDisewaAttribute(): ?float
+    {
+        $booking = $this->booking;
+
+        if (! $booking) {
+            return null;
+        }
+
+        if ($booking->luas_diminta !== null) {
+            return (float) $booking->luas_diminta;
+        }
+
+        $units = $booking->selected_units;
+
+        if ($units->isNotEmpty()) {
+            $total = (float) $units->sum(fn ($unit): float => (float) $unit->luas_bangunan > 0 ? (float) $unit->luas_bangunan : (float) $unit->luas_tanah);
+
+            return $total > 0 ? $total : null;
+        }
+
+        $whole = (float) $this->asset?->maxPartialArea();
+
+        return $whole > 0 ? $whole : null;
+    }
+
     public function getStatusLaporanAttribute(): string
     {
         if (in_array($this->kategori_status, ['dalam_proses', 'berakhir'], true)) {
