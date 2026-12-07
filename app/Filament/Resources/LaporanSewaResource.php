@@ -74,14 +74,16 @@ class LaporanSewaResource extends Resource
                     ->searchable()
                     ->weight('bold')
                     ->wrap()
-                    ->description(fn (AssetPemanfaatan $record): string => collect([$record->asset?->kabupaten_kota, $record->asset?->bentuk_objek])->filter()->implode(' • ')),
+                    ->extraHeaderAttributes(['style' => 'min-width: 14rem'])
+                    ->description(fn (AssetPemanfaatan $record): string => collect([$record->asset?->kabupaten_kota, $record->asset?->bentuk_objek])->filter()->implode(' • '))
+                    ->summarize(Tables\Columns\Summarizers\Count::make()->label('Jumlah kontrak')),
 
                 Tables\Columns\TextColumn::make('nama_mitra')
                     ->label('Penyewa')
                     ->searchable()
                     ->wrap()
-                    ->description(fn (AssetPemanfaatan $record): ?string => $record->jenis_mitra)
-                    ->summarize(Tables\Columns\Summarizers\Count::make()->label('Jumlah kontrak')),
+                    ->extraHeaderAttributes(['style' => 'min-width: 12rem'])
+                    ->description(fn (AssetPemanfaatan $record): ?string => $record->jenis_mitra),
 
                 Tables\Columns\TextColumn::make('peruntukan')
                     ->label('Peruntukan')
@@ -90,46 +92,16 @@ class LaporanSewaResource extends Resource
                         ->whereHas('booking', fn (Builder $b) => $b->where('rencana_peruntukan', 'ilike', "%{$search}%"))
                         ->orWhere('jenis_pemanfaatan', 'ilike', "%{$search}%")))
                     ->wrap()
-                    ->limit(60),
+                    ->limit(50)
+                    ->tooltip(fn (AssetPemanfaatan $record): ?string => $record->peruntukan)
+                    ->extraHeaderAttributes(['style' => 'min-width: 10rem']),
 
                 Tables\Columns\TextColumn::make('tanggal_awal')
                     ->label('Masa Sewa')
                     ->date('d/m/Y')
                     ->sortable()
-                    ->description(fn (AssetPemanfaatan $record): string => 's.d. '.($record->tanggal_akhir?->format('d/m/Y') ?? '—').($record->jangka_waktu_tahun ? " ({$record->jangka_waktu_tahun} thn)" : '')),
-
-                Tables\Columns\TextColumn::make('besaran_sewa_tahunan')
-                    ->label('Nilai Sewa / Tahun')
-                    ->visible(fn (): bool => static::canSeeValues())
-                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
-                    ->alignEnd()
-                    ->sortable()
-                    ->summarize([
-                        Tables\Columns\Summarizers\Sum::make()->label('Total per tahun')->formatStateUsing(fn ($state): string => static::rupiah($state)),
-                        Tables\Columns\Summarizers\Count::make()->label('Kontrak tanpa nilai')->query(fn (\Illuminate\Database\Query\Builder $query) => $query->whereNull('besaran_sewa_tahunan')),
-                    ]),
-
-                Tables\Columns\TextColumn::make('total_sewa')
-                    ->label('Total Nilai Kontrak')
-                    ->visible(fn (): bool => static::canSeeValues())
-                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
-                    ->alignEnd()
-                    ->sortable()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total seluruh periode kontrak')->formatStateUsing(fn ($state): string => static::rupiah($state))),
-
-                Tables\Columns\TextColumn::make('mekanisme_pembayaran')
-                    ->label('Skema Bayar')
-                    ->toggleable(),
-
-                Tables\Columns\TextColumn::make('nomor_perjanjian')
-                    ->label('Nomor PKS')
-                    ->searchable()
-                    ->toggleable(),
-
-                Tables\Columns\TextColumn::make('nomor_kepgub')
-                    ->label('Nomor Kepgub')
-                    ->searchable()
-                    ->toggleable(),
+                    ->extraHeaderAttributes(['style' => 'min-width: 8.5rem'])
+                    ->description(fn (AssetPemanfaatan $record): string => 's.d. '.($record->tanggal_akhir?->format('d/m/Y') ?? '—').($record->jangka_waktu_tahun ? " · {$record->jangka_waktu_tahun} thn" : '')),
 
                 Tables\Columns\TextColumn::make('status_laporan')
                     ->label('Status')
@@ -142,9 +114,46 @@ class LaporanSewaResource extends Resource
                         default => 'info',
                     }),
 
+                Tables\Columns\TextColumn::make('besaran_sewa_tahunan')
+                    ->label('Nilai Sewa / Tahun')
+                    ->visible(fn (): bool => static::canSeeValues())
+                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
+                    ->alignEnd()
+                    ->sortable()
+                    ->extraHeaderAttributes(['style' => 'min-width: 9rem'])
+                    ->summarize([
+                        Tables\Columns\Summarizers\Sum::make()->label('Total per tahun')->formatStateUsing(fn ($state): string => static::rupiah($state)),
+                        Tables\Columns\Summarizers\Count::make()->label('Kontrak tanpa nilai')->query(fn (\Illuminate\Database\Query\Builder $query) => $query->whereNull('besaran_sewa_tahunan')),
+                    ]),
+
+                Tables\Columns\TextColumn::make('total_sewa')
+                    ->label('Total Nilai Kontrak')
+                    ->visible(fn (): bool => static::canSeeValues())
+                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
+                    ->alignEnd()
+                    ->sortable()
+                    ->extraHeaderAttributes(['style' => 'min-width: 9.5rem'])
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total seluruh periode kontrak')->formatStateUsing(fn ($state): string => static::rupiah($state))),
+
+                Tables\Columns\TextColumn::make('nomor_perjanjian')
+                    ->label('Nomor PKS')
+                    ->searchable()
+                    ->extraHeaderAttributes(['style' => 'min-width: 10rem'])
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('nomor_kepgub')
+                    ->label('Nomor Kepgub')
+                    ->searchable()
+                    ->extraHeaderAttributes(['style' => 'min-width: 11rem'])
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\TextColumn::make('mekanisme_pembayaran')
+                    ->label('Skema Bayar')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 Tables\Columns\TextColumn::make('asal_data_label')
                     ->label('Asal Data')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('kontak_mitra')
                     ->label('Kontak Penyewa')
@@ -156,6 +165,7 @@ class LaporanSewaResource extends Resource
                     ->wrap()
                     ->limit(80)
                     ->tooltip(fn (AssetPemanfaatan $record): ?string => $record->keterangan)
+                    ->extraHeaderAttributes(['style' => 'min-width: 14rem'])
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
