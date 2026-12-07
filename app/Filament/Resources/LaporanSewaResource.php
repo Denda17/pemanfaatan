@@ -149,14 +149,17 @@ class LaporanSewaResource extends Resource
 
                 Tables\Columns\TextColumn::make('mekanisme_pembayaran')
                     ->label('Skema Bayar')
+                    ->extraHeaderAttributes(['style' => 'min-width: 9rem'])
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('asal_data_label')
                     ->label('Asal Data')
+                    ->extraHeaderAttributes(['style' => 'min-width: 8rem'])
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('kontak_mitra')
                     ->label('Kontak Penyewa')
+                    ->extraHeaderAttributes(['style' => 'min-width: 11rem'])
                     ->visible(fn (): bool => static::canSeeValues())
                     ->toggleable(isToggledHiddenByDefault: true),
 
