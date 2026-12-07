@@ -114,27 +114,6 @@ class LaporanSewaResource extends Resource
                         default => 'info',
                     }),
 
-                Tables\Columns\TextColumn::make('besaran_sewa_tahunan')
-                    ->label('Nilai Sewa / Tahun')
-                    ->visible(fn (): bool => static::canSeeValues())
-                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
-                    ->alignEnd()
-                    ->sortable()
-                    ->extraHeaderAttributes(['style' => 'min-width: 9rem'])
-                    ->summarize([
-                        Tables\Columns\Summarizers\Sum::make()->label('Total per tahun')->formatStateUsing(fn ($state): string => static::rupiah($state)),
-                        Tables\Columns\Summarizers\Count::make()->label('Kontrak tanpa nilai')->query(fn (\Illuminate\Database\Query\Builder $query) => $query->whereNull('besaran_sewa_tahunan')),
-                    ]),
-
-                Tables\Columns\TextColumn::make('total_sewa')
-                    ->label('Total Nilai Kontrak')
-                    ->visible(fn (): bool => static::canSeeValues())
-                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
-                    ->alignEnd()
-                    ->sortable()
-                    ->extraHeaderAttributes(['style' => 'min-width: 9.5rem'])
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total seluruh periode kontrak')->formatStateUsing(fn ($state): string => static::rupiah($state))),
-
                 Tables\Columns\TextColumn::make('nomor_perjanjian')
                     ->label('Nomor PKS')
                     ->searchable()
@@ -170,6 +149,27 @@ class LaporanSewaResource extends Resource
                     ->tooltip(fn (AssetPemanfaatan $record): ?string => $record->keterangan)
                     ->extraHeaderAttributes(['style' => 'min-width: 14rem'])
                     ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\TextColumn::make('besaran_sewa_tahunan')
+                    ->label('Nilai Sewa / Tahun')
+                    ->visible(fn (): bool => static::canSeeValues())
+                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
+                    ->alignEnd()
+                    ->sortable()
+                    ->extraHeaderAttributes(['style' => 'min-width: 9rem'])
+                    ->summarize([
+                        Tables\Columns\Summarizers\Sum::make()->label('Total per tahun')->formatStateUsing(fn ($state): string => static::rupiah($state)),
+                        Tables\Columns\Summarizers\Count::make()->label('Kontrak tanpa nilai')->query(fn (\Illuminate\Database\Query\Builder $query) => $query->whereNull('besaran_sewa_tahunan')),
+                    ]),
+
+                Tables\Columns\TextColumn::make('total_sewa')
+                    ->label('Total Nilai Kontrak')
+                    ->visible(fn (): bool => static::canSeeValues())
+                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
+                    ->alignEnd()
+                    ->sortable()
+                    ->extraHeaderAttributes(['style' => 'min-width: 9.5rem'])
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total seluruh periode kontrak')->formatStateUsing(fn ($state): string => static::rupiah($state))),
             ])
             ->filters([
                 Tables\Filters\Filter::make('periode')
