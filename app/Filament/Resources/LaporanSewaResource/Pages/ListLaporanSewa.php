@@ -32,11 +32,12 @@ class ListLaporanSewa extends ListRecords
                     .fi-main-ctn, .fi-main, .fi-page, .fi-resource-laporan-sewa, .fi-ta, .fi-ta-ctn { min-width: 0; max-width: 100%; }
                     .fi-resource-laporan-sewa .grid.flex-1 { grid-template-columns: minmax(0, 1fr); }
                     .fi-resource-laporan-sewa .grid.flex-1 > *, .fi-resource-laporan-sewa .grid.flex-1 > * > * { min-width: 0; max-width: 100%; }
-                    .fi-resource-laporan-sewa .fi-ta-content { display: block; width: 100%; max-width: 100%; overflow-x: scroll !important; scrollbar-width: auto; scrollbar-color: #9ca3af #f3f4f6; }
-                    .fi-resource-laporan-sewa .fi-ta-content::-webkit-scrollbar { height: 14px; }
+                    .fi-resource-laporan-sewa .fi-ta-content { display: block; width: 100%; max-width: 100%; overflow: auto !important; max-height: calc(100vh - 15rem); scrollbar-width: auto; scrollbar-color: #9ca3af #f3f4f6; }
+                    .fi-resource-laporan-sewa .fi-ta-content::-webkit-scrollbar { height: 14px; width: 14px; }
                     .fi-resource-laporan-sewa .fi-ta-content::-webkit-scrollbar-track { background: #f3f4f6; }
                     .fi-resource-laporan-sewa .fi-ta-content::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 7px; border: 3px solid #f3f4f6; }
-                    .fi-resource-laporan-sewa .fi-ta-header-cell { padding: .5rem .5rem; }
+                    .fi-resource-laporan-sewa .fi-ta-header-cell { padding: .5rem .5rem; position: sticky; top: 0; z-index: 2; background: rgb(249 250 251); }
+                    .dark .fi-resource-laporan-sewa .fi-ta-header-cell { background: rgb(31 41 55); }
                     .fi-resource-laporan-sewa .fi-ta-header-cell-label { font-size: .6875rem; line-height: 1rem; white-space: normal; }
                     .fi-resource-laporan-sewa .fi-ta-cell .fi-ta-text,
                     .fi-resource-laporan-sewa .fi-ta-cell > * { padding-left: .5rem; padding-right: .5rem; }
