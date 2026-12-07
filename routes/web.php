@@ -2,10 +2,11 @@
 
 use App\Http\Controllers\AssetCatalogController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingDocumentAccessController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LeaseController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RegulasiController;
 use Illuminate\Support\Facades\Route;
 
@@ -48,6 +49,10 @@ Route::post('/aset/{slug}/booking', [BookingController::class, 'store'])
 Route::get('/pengajuan-saya', [BookingController::class, 'myBookings'])
     ->middleware('auth')
     ->name('booking.my');
+
+Route::get('/sewa-saya', [LeaseController::class, 'index'])
+    ->middleware('auth')
+    ->name('lease.my');
 
 Route::get('/status-booking', [BookingController::class, 'tracker'])->name('booking.tracker');
 Route::get('/status-booking/{kode}', [BookingController::class, 'showStatus'])

@@ -48,6 +48,7 @@ class AssetPemanfaatan extends Model
         'jangka_waktu_tahun' => 'integer',
         'tanggal_awal' => 'date',
         'tanggal_akhir' => 'date',
+        'pengingat_jatuh_tempo_untuk' => 'date',
     ];
 
     /** Jendela peringatan jatuh tempo (bulan), sama dengan yang dipakai bmd:check-expiring-leases. */
@@ -148,6 +149,30 @@ class AssetPemanfaatan extends Model
     public function scopeAktifPadaTahun(Builder $query, int $year): Builder
     {
         return $query->whereDate('tanggal_awal', '<=', "{$year}-12-31")->whereDate('tanggal_akhir', '>=', "{$year}-01-01");
+    }
+
+    /**
+     * Kontrak yang terlihat bagi penyewa: milik akunnya, atau berasal dari permohonan miliknya
+     * (termasuk permohonan lama tanpa akun yang dicocokkan lewat email, sama seperti halaman Pengajuan Saya).
+     *
+     * @param  Builder<AssetPemanfaatan>  $query
+     * @return Builder<AssetPemanfaatan>
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->where('user_id', $user->id)
+            ->orWhereHas('booking', fn (Builder $b) => $b
+                ->where('user_id', $user->id)
+                ->orWhere(fn (Builder $b) => $b->whereNull('user_id')->where('email', $user->email))));
+    }
+
+    /**
+     * Alamat email untuk pengingat ke penyewa: akun portal, atau email pada permohonan asal.
+     */
+    public function reminderEmail(): ?string
+    {
+        return $this->user?->email ?: $this->booking?->email ?: null;
     }
 
     public function getPeruntukanAttribute(): ?string

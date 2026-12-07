@@ -3,8 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\AssetPemanfaatan;
+use App\Notifications\LeaseExpiryReminderNotification;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Notification;
 
 class CheckExpiringLeases extends Command
 {
@@ -108,6 +110,8 @@ class CheckExpiringLeases extends Command
             }
         }
 
+        $countReminders = $this->remindTenants($isDryRun);
+
         $this->newLine();
         $this->table(
             ['Metrik Evaluasi', 'Jumlah'],
@@ -116,11 +120,52 @@ class CheckExpiringLeases extends Command
                 ['Peringatan Dini Jatuh Tempo (H-6 bulan)', $countWarning],
                 ['Kontrak Berakhir / Kedaluwarsa', $countExpired],
                 ['Aset BMD Dikembalikan ke Status Siap Sewa', $countFreedAssets],
+                ['Pengingat Email ke Penyewa'.($isDryRun ? ' (simulasi)' : ''), $countReminders],
             ]
         );
 
         $this->info('Pemeriksaan jatuh tempo sewa BMD berhasil dijalankan.');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Ingatkan penyewa yang masa sewanya masuk jendela peringatan, satu kali per tanggal akhir.
+     * Memakai status laporan yang sama dengan Laporan Sewa dan portal, sehingga ketiganya sejalan sampai ke hari.
+     */
+    private function remindTenants(bool $isDryRun): int
+    {
+        $count = 0;
+
+        AssetPemanfaatan::query()
+            ->with(['user', 'booking', 'asset'])
+            ->where('kategori_status', 'sewa_aktif')
+            ->where(fn ($q) => $q->whereNull('status_perpanjangan')->orWhere('status_perpanjangan', '!=', 'diperpanjang'))
+            ->statusLaporan('akan_berakhir')
+            ->get()
+            ->each(function (AssetPemanfaatan $lease) use ($isDryRun, &$count): void {
+                if ($lease->pengingat_jatuh_tempo_untuk?->toDateString() === $lease->tanggal_akhir->toDateString()) {
+                    return;
+                }
+
+                $email = $lease->reminderEmail();
+
+                if (! $email) {
+                    $this->warn("[!] Pengingat tidak terkirim (tanpa email): ID #{$lease->id} ({$lease->nama_mitra}), hubungi {$lease->kontak_mitra}");
+
+                    return;
+                }
+
+                $this->line("[@] Pengingat jatuh tempo ke {$email}: ID #{$lease->id} ({$lease->nama_mitra}), berakhir {$lease->tanggal_akhir->format('d/m/Y')}");
+
+                if (! $isDryRun) {
+                    Notification::route('mail', [$email => $lease->nama_mitra])->notify(new LeaseExpiryReminderNotification($lease));
+                    $lease->forceFill(['pengingat_jatuh_tempo_untuk' => $lease->tanggal_akhir])->saveQuietly();
+                }
+
+                $count++;
+            });
+
+        return $count;
     }
 }
