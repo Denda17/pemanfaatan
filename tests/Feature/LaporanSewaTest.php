@@ -272,6 +272,25 @@ class LaporanSewaTest extends TestCase
         $this->assertEquals(190000000, $sheet->getCell([$headers['Total Nilai Kontrak (Rp)'] + 1, 4])->getCalculatedValue());
     }
 
+    public function test_long_remarks_are_wrapped_in_a_fixed_width_column(): void
+    {
+        $lease = $this->lease(['keterangan' => str_repeat('Catatan panjang tentang kontrak sewa ini. ', 20)]);
+        $exporter = app(LaporanSewaExporter::class);
+
+        $xlsx = $exporter->toXlsx($exporter->rows(AssetPemanfaatan::query()->whereKey($lease->id)));
+
+        $path = tempnam(sys_get_temp_dir(), 'lap').'.xlsx';
+        file_put_contents($path, $xlsx);
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        unlink($path);
+
+        $col = array_flip(array_filter($sheet->toArray()[0]))['Keterangan'] + 1;
+
+        $this->assertTrue($sheet->getCell([$col, 2])->getStyle()->getAlignment()->getWrapText());
+        $this->assertFalse($sheet->getColumnDimensionByColumn($col)->getAutoSize());
+        $this->assertEquals(45, $sheet->getColumnDimensionByColumn($col)->getWidth());
+    }
+
     public function test_exported_text_is_never_treated_as_a_formula(): void
     {
         $lease = $this->lease(['nama_mitra' => '=HYPERLINK("http://contoh.test","klik")']);

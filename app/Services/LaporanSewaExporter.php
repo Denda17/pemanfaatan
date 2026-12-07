@@ -19,6 +19,11 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  */
 class LaporanSewaExporter
 {
+    /** Teks panjang dibungkus pada lebar tetap supaya lembar tidak melebar ke samping. */
+    private const WRAPPED_COLUMN = 'Keterangan';
+
+    private const WRAPPED_COLUMN_WIDTH = 45;
+
     private const MONEY_COLUMNS = ['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)', 'Estimasi Tarif Saat PKS (Rp)'];
 
     /**
@@ -79,6 +84,13 @@ class LaporanSewaExporter
         foreach ($headers as $col => $header) {
             $sheet->setCellValueExplicit([$col + 1, 1], $header, DataType::TYPE_STRING);
             $sheet->getStyle([$col + 1, 1])->getFont()->setBold(true);
+
+            if ($header === self::WRAPPED_COLUMN) {
+                $sheet->getColumnDimensionByColumn($col + 1)->setAutoSize(false)->setWidth(self::WRAPPED_COLUMN_WIDTH);
+
+                continue;
+            }
+
             $sheet->getColumnDimensionByColumn($col + 1)->setAutoSize(true);
         }
 
@@ -102,6 +114,10 @@ class LaporanSewaExporter
                 }
 
                 $sheet->setCellValueExplicit($cell, (string) $value, DataType::TYPE_STRING);
+
+                if ($header === self::WRAPPED_COLUMN) {
+                    $sheet->getStyle($cell)->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+                }
             }
         }
 
