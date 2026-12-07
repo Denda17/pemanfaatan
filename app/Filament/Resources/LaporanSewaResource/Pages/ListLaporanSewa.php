@@ -29,6 +29,10 @@ class ListLaporanSewa extends ListRecords
             PanelsRenderHook::PAGE_START,
             fn (): HtmlString => new HtmlString(<<<'HTML'
                 <style>
+                    .fi-main-ctn, .fi-main, .fi-page, .fi-resource-laporan-sewa, .fi-ta, .fi-ta-ctn { min-width: 0; max-width: 100%; }
+                    .fi-resource-laporan-sewa .grid.flex-1 { grid-template-columns: minmax(0, 1fr); }
+                    .fi-resource-laporan-sewa .grid.flex-1 > *, .fi-resource-laporan-sewa .grid.flex-1 > * > * { min-width: 0; max-width: 100%; }
+                    .fi-resource-laporan-sewa .fi-ta-content { overflow-x: auto; max-width: 100%; }
                     .fi-resource-laporan-sewa .fi-ta-header-cell { padding: .5rem .5rem; }
                     .fi-resource-laporan-sewa .fi-ta-header-cell-label { font-size: .6875rem; line-height: 1rem; white-space: normal; }
                     .fi-resource-laporan-sewa .fi-ta-cell .fi-ta-text,
