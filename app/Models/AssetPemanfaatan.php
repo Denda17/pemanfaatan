@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,6 +49,86 @@ class AssetPemanfaatan extends Model
         'tanggal_awal' => 'date',
         'tanggal_akhir' => 'date',
     ];
+
+    /** Jendela peringatan jatuh tempo (bulan), sama dengan yang dipakai bmd:check-expiring-leases. */
+    public const EXPIRY_WARNING_MONTHS = 6;
+
+    /** Status pada laporan sewa, dihitung dari tanggal sehingga tidak bergantung pada jadwal harian. */
+    public const REPORT_STATUSES = [
+        'aktif' => 'Aktif',
+        'akan_berakhir' => 'Akan Berakhir',
+        'berakhir' => 'Berakhir',
+        'dalam_proses' => 'Dalam Proses',
+    ];
+
+    /**
+     * Status laporan: kategori impor "dalam proses" dan "berakhir" diikuti apa adanya; sewa aktif menjadi
+     * berakhir bila tanggal akhir lewat, atau akan berakhir bila tinggal dalam jendela peringatan.
+     * Harus selalu sejalan dengan scopeStatusLaporan().
+     */
+    public function getStatusLaporanAttribute(): string
+    {
+        if (in_array($this->kategori_status, ['dalam_proses', 'berakhir'], true)) {
+            return (string) $this->kategori_status;
+        }
+
+        if (! $this->tanggal_akhir) {
+            return 'aktif';
+        }
+
+        $today = Carbon::today();
+        $end = $this->tanggal_akhir->copy()->startOfDay();
+
+        if ($end->lt($today)) {
+            return 'berakhir';
+        }
+
+        return $end->lte($today->copy()->addMonthsNoOverflow(self::EXPIRY_WARNING_MONTHS)) ? 'akan_berakhir' : 'aktif';
+    }
+
+    /**
+     * @param  Builder<AssetPemanfaatan>  $query
+     * @return Builder<AssetPemanfaatan>
+     */
+    public function scopeStatusLaporan(Builder $query, string $status): Builder
+    {
+        $today = Carbon::today()->toDateString();
+        $warningLimit = Carbon::today()->addMonthsNoOverflow(self::EXPIRY_WARNING_MONTHS)->toDateString();
+        $running = fn (Builder $q): Builder => $q->where(fn (Builder $q) => $q
+            ->whereNull('kategori_status')
+            ->orWhereNotIn('kategori_status', ['dalam_proses', 'berakhir']));
+
+        return match ($status) {
+            'dalam_proses' => $query->where('kategori_status', 'dalam_proses'),
+            'berakhir' => $query->where(fn (Builder $q) => $q
+                ->where('kategori_status', 'berakhir')
+                ->orWhere(fn (Builder $q) => $running($q)->whereDate('tanggal_akhir', '<', $today))),
+            'akan_berakhir' => $running($query)->whereDate('tanggal_akhir', '>=', $today)->whereDate('tanggal_akhir', '<=', $warningLimit),
+            'aktif' => $running($query)->where(fn (Builder $q) => $q->whereNull('tanggal_akhir')->orWhereDate('tanggal_akhir', '>', $warningLimit)),
+            default => $query,
+        };
+    }
+
+    /**
+     * Kontrak yang masa sewanya beririsan dengan tahun tersebut (kontrak tanpa tanggal tidak ikut).
+     *
+     * @param  Builder<AssetPemanfaatan>  $query
+     * @return Builder<AssetPemanfaatan>
+     */
+    public function scopeAktifPadaTahun(Builder $query, int $year): Builder
+    {
+        return $query->whereDate('tanggal_awal', '<=', "{$year}-12-31")->whereDate('tanggal_akhir', '>=', "{$year}-01-01");
+    }
+
+    public function getPeruntukanAttribute(): ?string
+    {
+        return $this->booking?->rencana_peruntukan ?: $this->jenis_pemanfaatan;
+    }
+
+    public function getAsalDataLabelAttribute(): string
+    {
+        return $this->booking_id ? 'Aplikasi' : 'Impor Excel';
+    }
 
     public function asset(): BelongsTo
     {

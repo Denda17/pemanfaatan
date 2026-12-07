@@ -56,6 +56,15 @@ class User extends Authenticatable implements FilamentUser
     /**
      * Kepala UPTD: admin aktif dengan kewenangan tambahan (misalnya memulihkan permohonan yang ditolak).
      */
+    /**
+     * Boleh melihat nilai sewa dan kontak penyewa pada Laporan Sewa serta mengekspornya.
+     * Satu pintu agar kebijakannya mudah diubah.
+     */
+    public function canViewLeaseReportValues(): bool
+    {
+        return $this->isKepalaUptd();
+    }
+
     public function isKepalaUptd(): bool
     {
         return $this->isAdmin() && $this->is_active && (bool) $this->is_kepala_uptd;

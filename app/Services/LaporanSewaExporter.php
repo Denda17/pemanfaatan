@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AssetPemanfaatan;
+use Illuminate\Database\Eloquent\Builder;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+/**
+ * Membangun berkas Excel Laporan Sewa dari query yang sudah terfilter.
+ * Sel teks selalu ditulis sebagai string agar isian seperti "=1+1" pada nama penyewa tidak dieksekusi sebagai rumus.
+ */
+class LaporanSewaExporter
+{
+    private const MONEY_COLUMNS = ['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)', 'Estimasi Tarif Saat PKS (Rp)'];
+
+    /**
+     * @param  Builder<AssetPemanfaatan>  $query
+     * @return array<int, array<string, string|int|float|null>>
+     */
+    public function rows(Builder $query, bool $withContact = false): array
+    {
+        return $query
+            ->with(['asset', 'booking'])
+            ->get()
+            ->values()
+            ->map(function (AssetPemanfaatan $lease, int $index) use ($withContact): array {
+                $row = [
+                    'No' => $index + 1,
+                    'Objek Sewa' => $lease->asset?->nama_objek,
+                    'Kabupaten/Kota' => $lease->asset?->kabupaten_kota,
+                    'Jenis Objek' => $lease->asset?->bentuk_objek,
+                    'Penyewa' => $lease->nama_mitra,
+                    'Jenis Mitra' => $lease->jenis_mitra,
+                    'Peruntukan' => $lease->peruntukan,
+                    'Mulai' => $lease->tanggal_awal?->format('d/m/Y'),
+                    'Berakhir' => $lease->tanggal_akhir?->format('d/m/Y'),
+                    'Durasi (Tahun)' => $lease->jangka_waktu_tahun,
+                    'Skema Pembayaran' => $lease->mekanisme_pembayaran,
+                    'Nilai Sewa per Tahun (Rp)' => $lease->besaran_sewa_tahunan !== null ? (float) $lease->besaran_sewa_tahunan : null,
+                    'Total Nilai Kontrak (Rp)' => $lease->total_sewa !== null ? (float) $lease->total_sewa : null,
+                    'Estimasi Tarif Saat PKS (Rp)' => $lease->estimasi_tarif_tahunan_saat_pks !== null ? (float) $lease->estimasi_tarif_tahunan_saat_pks : null,
+                    'Nomor Kepgub' => $lease->nomor_kepgub,
+                    'Nomor PKS' => $lease->nomor_perjanjian,
+                    'Status' => AssetPemanfaatan::REPORT_STATUSES[$lease->status_laporan] ?? $lease->status_laporan,
+                    'Asal Data' => $lease->asal_data_label,
+                    'Keterangan' => $lease->keterangan,
+                ];
+
+                if ($withContact) {
+                    $row['Kontak Penyewa'] = $lease->kontak_mitra;
+                }
+
+                return $row;
+            })
+            ->all();
+    }
+
+    /**
+     * @param  array<int, array<string, string|int|float|null>>  $rows
+     */
+    public function spreadsheet(array $rows): Spreadsheet
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Laporan Sewa');
+
+        $headers = $rows === [] ? ['Tidak ada data'] : array_keys($rows[0]);
+
+        foreach ($headers as $col => $header) {
+            $sheet->setCellValueExplicit([$col + 1, 1], $header, DataType::TYPE_STRING);
+            $sheet->getStyle([$col + 1, 1])->getFont()->setBold(true);
+            $sheet->getColumnDimensionByColumn($col + 1)->setAutoSize(true);
+        }
+
+        foreach ($rows as $rowIndex => $row) {
+            foreach (array_values($row) as $col => $value) {
+                $header = $headers[$col];
+                $cell = [$col + 1, $rowIndex + 2];
+
+                if ($value === null || $value === '') {
+                    continue;
+                }
+
+                if (is_int($value) || is_float($value)) {
+                    $sheet->setCellValueExplicit($cell, $value, DataType::TYPE_NUMERIC);
+
+                    if (in_array($header, self::MONEY_COLUMNS, true)) {
+                        $sheet->getStyle($cell)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
+                    }
+
+                    continue;
+                }
+
+                $sheet->setCellValueExplicit($cell, (string) $value, DataType::TYPE_STRING);
+            }
+        }
+
+        $sheet->freezePane('A2');
+
+        return $spreadsheet;
+    }
+
+    /**
+     * Isi berkas .xlsx sebagai string biner.
+     *
+     * @param  array<int, array<string, string|int|float|null>>  $rows
+     */
+    public function toXlsx(array $rows): string
+    {
+        $stream = fopen('php://memory', 'w+');
+        (new Xlsx($this->spreadsheet($rows)))->save($stream);
+        rewind($stream);
+        $content = (string) stream_get_contents($stream);
+        fclose($stream);
+
+        return $content;
+    }
+}
