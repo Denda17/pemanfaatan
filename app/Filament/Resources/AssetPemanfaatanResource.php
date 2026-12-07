@@ -5,12 +5,14 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\AssetPemanfaatanResource\Pages;
 use App\Filament\Resources\AssetPemanfaatanResource\RelationManagers\PaymentsRelationManager;
 use App\Models\AssetPemanfaatan;
+use App\Models\User;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 class AssetPemanfaatanResource extends Resource
 {
@@ -100,6 +102,14 @@ class AssetPemanfaatanResource extends Resource
                                 'Swasta / Mitra' => 'Swasta / Lainnya',
                             ])
                             ->default('Perorangan'),
+
+                        Forms\Components\Select::make('user_id')
+                            ->label('Akun Penyewa di Portal')
+                            ->relationship('user', 'name', fn ($query) => $query->where('role', 'peminat')->where('is_active', true))
+                            ->getOptionLabelFromRecordUsing(fn (User $user): string => "{$user->name} ({$user->email})")
+                            ->searchable(['name', 'email'])
+                            ->rules([Rule::exists('users', 'id')->where('role', 'peminat')->where('is_active', true)])
+                            ->helperText('Penyewa dengan akun ini melihat kontrak di menu "Sewa Saya". Mengganti akun pada kontrak hasil aplikasi ikut memindahkan permohonan dan email notifikasinya.'),
 
                         Forms\Components\TextInput::make('kontak_mitra')
                             ->label('Nomor WhatsApp / Kontak Mitra')

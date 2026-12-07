@@ -66,6 +66,36 @@ class AssetPemanfaatan extends Model
      * berakhir bila tanggal akhir lewat, atau akan berakhir bila tinggal dalam jendela peringatan.
      * Harus selalu sejalan dengan scopeStatusLaporan().
      */
+    protected static function booted(): void
+    {
+        // Memindahkan akun penyewa pada kontrak hasil aplikasi juga memindahkan permohonannya, agar penyewa baru
+        // dapat membuka halaman status dan dokumen serta menerima notifikasi pembayaran.
+        static::updated(function (AssetPemanfaatan $lease): void {
+            if ($lease->wasChanged('user_id') && $lease->user_id && $lease->booking_id) {
+                $lease->transferBookingOwnership($lease->getOriginal('user_id'));
+            }
+        });
+    }
+
+    private function transferBookingOwnership(?int $previousOwnerId): void
+    {
+        $booking = $this->booking;
+        $newOwner = $this->user;
+
+        if (! $booking || ! $newOwner) {
+            return;
+        }
+
+        $previousName = $previousOwnerId ? User::find($previousOwnerId)?->name : null;
+
+        // Lewat query agar tidak memicu notifikasi perubahan booking.
+        Booking::whereKey($booking->id)->update(['user_id' => $newOwner->id, 'email' => $newOwner->email]);
+
+        $booking->refresh();
+        $booking->statusChangeReason = 'Kepemilikan kontrak dipindahkan'.($previousName ? " dari {$previousName}" : '')." ke {$newOwner->name} ({$newOwner->email}).";
+        $booking->recordStatusHistory($booking->status, $booking->status);
+    }
+
     public function getStatusLaporanAttribute(): string
     {
         if (in_array($this->kategori_status, ['dalam_proses', 'berakhir'], true)) {
