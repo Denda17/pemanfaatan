@@ -7,12 +7,42 @@ use App\Services\LaporanSewaExporter;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ListLaporanSewa extends ListRecords
 {
     protected static string $resource = LaporanSewaResource::class;
+
+    /**
+     * Tabel ini lebar (banyak kolom): font dan jarak dikecilkan khusus halaman ini
+     * supaya kolom terakhir tidak terpotong.
+     */
+    public function mount(): void
+    {
+        parent::mount();
+
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::PAGE_START,
+            fn (): HtmlString => new HtmlString(<<<'HTML'
+                <style>
+                    .fi-resource-laporan-sewa .fi-ta-header-cell { padding: .5rem .5rem; }
+                    .fi-resource-laporan-sewa .fi-ta-header-cell-label { font-size: .6875rem; line-height: 1rem; white-space: normal; }
+                    .fi-resource-laporan-sewa .fi-ta-cell .fi-ta-text,
+                    .fi-resource-laporan-sewa .fi-ta-cell > * { padding-left: .5rem; padding-right: .5rem; }
+                    .fi-resource-laporan-sewa .fi-ta-cell .fi-ta-text { padding-top: .5rem; padding-bottom: .5rem; }
+                    .fi-resource-laporan-sewa .fi-ta-text-item-label,
+                    .fi-resource-laporan-sewa .fi-ta-text-summary,
+                    .fi-resource-laporan-sewa .fi-ta-summary-row td { font-size: .75rem; line-height: 1.1rem; }
+                    .fi-resource-laporan-sewa .fi-ta-text .text-sm { font-size: .6875rem; line-height: 1rem; }
+                </style>
+                HTML),
+            scopes: static::class,
+        );
+    }
 
     protected function getHeaderActions(): array
     {
