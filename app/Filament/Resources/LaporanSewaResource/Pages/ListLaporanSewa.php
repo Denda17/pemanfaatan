@@ -21,10 +21,8 @@ class ListLaporanSewa extends ListRecords
      * Tabel ini lebar (banyak kolom): font dan jarak dikecilkan khusus halaman ini
      * supaya kolom terakhir tidak terpotong.
      */
-    public function mount(): void
+    public function boot(): void
     {
-        parent::mount();
-
         FilamentView::registerRenderHook(
             PanelsRenderHook::PAGE_START,
             fn (): HtmlString => new HtmlString(<<<'HTML'
