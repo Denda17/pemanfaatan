@@ -288,6 +288,9 @@ class LaporanSewaTest extends TestCase
 
         $this->assertTrue($sheet->getCell([$col, 2])->getStyle()->getAlignment()->getWrapText());
         $this->assertFalse($sheet->getColumnDimensionByColumn($col)->getAutoSize());
+        $this->assertSame('center', $sheet->getCell([$col, 2])->getStyle()->getAlignment()->getVertical());
+        $this->assertSame('center', $sheet->getCell([1, 2])->getStyle()->getAlignment()->getVertical());
+        $this->assertSame('center', $sheet->getCell([$col, 1])->getStyle()->getAlignment()->getVertical());
         $this->assertEquals(45, $sheet->getColumnDimensionByColumn($col)->getWidth());
     }
 

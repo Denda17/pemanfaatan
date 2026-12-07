@@ -116,7 +116,7 @@ class LaporanSewaExporter
                 $sheet->setCellValueExplicit($cell, (string) $value, DataType::TYPE_STRING);
 
                 if ($header === self::WRAPPED_COLUMN) {
-                    $sheet->getStyle($cell)->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+                    $sheet->getStyle($cell)->getAlignment()->setWrapText(true);
                 }
             }
         }
@@ -124,6 +124,10 @@ class LaporanSewaExporter
         if ($rows !== []) {
             $this->appendTotalRow($sheet, $headers, count($rows));
         }
+
+        // Seluruh sel rata tengah secara vertikal (middle) agar baris dengan teks terbungkus tetap rapi.
+        $lastCell = Coordinate::stringFromColumnIndex(count($headers)).max(1, $sheet->getHighestRow());
+        $sheet->getStyle("A1:{$lastCell}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
 
         $sheet->freezePane('A2');
 
