@@ -42,6 +42,8 @@ class Booking extends Model
         'keterangan_lokasi_sebagian',
         'durasi_sewa_tahun',
         'skema_pembayaran',
+        'nilai_sewa_tahunan',
+        'total_nilai_sewa',
         'proposal_bisnis_path',
         'status',
         'signing_reminder_stage',
@@ -66,6 +68,8 @@ class Booking extends Model
     protected $casts = [
         'durasi_sewa_tahun' => 'integer',
         'signing_reminder_stage' => 'integer',
+        'nilai_sewa_tahunan' => 'decimal:2',
+        'total_nilai_sewa' => 'decimal:2',
         'luas_diminta' => 'decimal:2',
         'selected_unit_ids' => 'array',
         'tanggal_booking' => 'datetime',
@@ -913,6 +917,22 @@ class Booking extends Model
         return $this->kepgubDate()?->copy()->addMonthsNoOverflow(3)->endOfDay();
     }
 
+    /**
+     * Estimasi tarif tahunan yang dilihat pemohon saat mengajukan: tarif aset (tunggal) atau jumlah tarif unit terpilih.
+     */
+    public function estimatedAnnualTariff(): ?float
+    {
+        if (! $this->asset) {
+            return null;
+        }
+
+        $tariff = $this->asset->isMultiUnit()
+            ? (float) $this->selected_units->sum('tarif_tahunan')
+            : (float) $this->asset->estimasi_tarif_tahunan;
+
+        return $tariff > 0 ? $tariff : null;
+    }
+
     public function isSigningDeadlineLapsed(): bool
     {
         $deadline = $this->signingDeadline();
@@ -965,6 +985,10 @@ class Booking extends Model
 
             if (! $this->isFirstPaymentSettled()) {
                 return 'Uang sewa belum dinyatakan lunas. Pembayaran harus dilunasi dan bukti setor diverifikasi sebelum PKS ditandatangani.';
+            }
+
+            if ((float) $this->nilai_sewa_tahunan <= 0) {
+                return 'Nilai sewa sesuai PKS belum diisi. Isi "Nilai Sewa Sesuai PKS" pada halaman Edit permohonan (panel kanan) sebelum PKS ditandatangani.';
             }
 
             if ($this->exceedsAssetArea()) {

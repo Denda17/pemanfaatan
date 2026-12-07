@@ -80,6 +80,7 @@ class PaymentBeforeSigningFlowTest extends TestCase
             'tipe_pemohon' => 'perorangan',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => $scheme,
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'approved',
             'tanggal_booking' => now()->subDays(30),
         ]);
@@ -202,6 +203,7 @@ class PaymentBeforeSigningFlowTest extends TestCase
                 'nomor_whatsapp' => '081234567890',
                 'durasi_sewa_tahun' => 2,
                 'skema_pembayaran' => 'sekaligus',
+                'nilai_sewa_tahunan' => 60000000,
                 'status' => 'contract_signed',
             ])
             ->call('create')

@@ -9,6 +9,7 @@ use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 
 class EditBooking extends EditRecord
@@ -20,6 +21,9 @@ class EditBooking extends EditRecord
         /** @var Booking $record */
         $record = $this->getRecord();
         $newStatus = $this->data['status'] ?? null;
+
+        // Syarat status dinilai atas isian form yang sedang disimpan, bukan data lama di database.
+        $record->fill(Arr::only($this->data, ['nilai_sewa_tahunan', 'total_nilai_sewa']));
 
         if ($newStatus && ! $record->canAdminTransitionTo($newStatus)) {
             Notification::make()

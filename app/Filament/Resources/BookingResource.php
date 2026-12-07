@@ -299,6 +299,38 @@ class BookingResource extends Resource
                         Forms\Components\Group::make()
                             ->columnSpan(['default' => 12, 'lg' => 4])
                             ->schema([
+                                Forms\Components\Section::make('Nilai Sewa Sesuai PKS')
+                                    ->description('Diisi petugas sesuai hasil penilaian dan perjanjian. Wajib sebelum PKS ditandatangani.')
+                                    ->icon('heroicon-o-banknotes')
+                                    ->visible(fn (?Booking $record): bool => in_array($record?->status, ['governor_approval', 'approved', 'contract_signed'], true))
+                                    ->schema([
+                                        Forms\Components\Placeholder::make('estimasi_tarif_referensi')
+                                            ->label('Estimasi Tarif Tahunan (Referensi Katalog)')
+                                            ->content(fn (?Booking $record): string => $record?->estimatedAnnualTariff() !== null
+                                                ? 'Rp '.number_format($record->estimatedAnnualTariff(), 0, ',', '.')
+                                                : 'Belum ditetapkan pada aset'),
+
+                                        Forms\Components\TextInput::make('nilai_sewa_tahunan')
+                                            ->label('Nilai Sewa per Tahun (Rp)')
+                                            ->numeric()
+                                            ->minValue(1)
+                                            ->prefix('Rp')
+                                            ->live(onBlur: true)
+                                            ->disabled(fn (?Booking $record): bool => $record?->status === 'contract_signed')
+                                            ->afterStateUpdated(function (Forms\Set $set, Forms\Get $get, mixed $state, ?Booking $record): void {
+                                                $set('total_nilai_sewa', filled($state) ? round((float) $state * max(1, (int) $record?->durasi_sewa_tahun), 2) : null);
+                                            })
+                                            ->helperText('Nilai definitif sesuai PKS, bukan estimasi katalog.'),
+
+                                        Forms\Components\TextInput::make('total_nilai_sewa')
+                                            ->label('Total Nilai Sewa Kontrak (Rp)')
+                                            ->numeric()
+                                            ->minValue(1)
+                                            ->prefix('Rp')
+                                            ->disabled(fn (?Booking $record): bool => $record?->status === 'contract_signed')
+                                            ->helperText('Terisi otomatis (per tahun × durasi) dan dapat diubah bila nilai kontrak berbeda.'),
+                                    ]),
+
                                 Forms\Components\Section::make('Panel Kendali Verifikator UPTD')
                                     ->description('Kelola tahapan progres, petugas PIC, dan catatan resmi.')
                                     ->icon('heroicon-o-shield-check')

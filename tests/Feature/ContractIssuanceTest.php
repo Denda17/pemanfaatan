@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\AssetPemanfaatanResource\Pages\ListAssetPemanfaatans;
 use App\Filament\Resources\BookingResource\Pages\EditBooking;
 use App\Filament\Resources\BookingResource\RelationManagers\DocumentsRelationManager;
+use App\Filament\Widgets\RekapPemanfaatanTableWidget;
+use App\Filament\Widgets\StatsOverviewWidget;
 use App\Models\Asset;
 use App\Models\AssetPemanfaatan;
 use App\Models\Booking;
@@ -71,6 +74,7 @@ class ContractIssuanceTest extends TestCase
             'rencana_peruntukan' => 'Usaha kuliner',
             'durasi_sewa_tahun' => 3,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'approved',
             'tanggal_booking' => now()->subDays(30),
         ], $overrides));
@@ -115,8 +119,9 @@ class ContractIssuanceTest extends TestCase
         $this->assertSame(3, $lease->jangka_waktu_tahun);
         $this->assertSame('aktif', $lease->status_perpanjangan);
         $this->assertSame('sewa_aktif', $lease->kategori_status);
-        $this->assertNull($lease->besaran_sewa_tahunan);
-        $this->assertNull($lease->total_sewa);
+        $this->assertEquals(60000000, $lease->besaran_sewa_tahunan);
+        $this->assertEquals(180000000, $lease->total_sewa, 'default: nilai per tahun × durasi');
+        $this->assertEquals($booking->asset->estimasi_tarif_tahunan, $lease->estimasi_tarif_tahunan_saat_pks);
         $this->assertSame('tersewa', $booking->asset->fresh()->status_ketersediaan);
     }
 
@@ -177,9 +182,9 @@ class ContractIssuanceTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
 
         $this->get(route('catalog.show', $booking->asset->slug))->assertOk();
-        Livewire::actingAs($admin)->test(\App\Filament\Resources\AssetPemanfaatanResource\Pages\ListAssetPemanfaatans::class)->assertSuccessful();
-        Livewire::actingAs($admin)->test(\App\Filament\Widgets\RekapPemanfaatanTableWidget::class)->assertSuccessful();
-        Livewire::actingAs($admin)->test(\App\Filament\Widgets\StatsOverviewWidget::class)->assertSuccessful();
+        Livewire::actingAs($admin)->test(ListAssetPemanfaatans::class)->assertSuccessful();
+        Livewire::actingAs($admin)->test(RekapPemanfaatanTableWidget::class)->assertSuccessful();
+        Livewire::actingAs($admin)->test(StatsOverviewWidget::class)->assertSuccessful();
     }
 
     public function test_business_applicant_uses_company_name_and_partial_lease_is_described(): void
@@ -188,6 +193,7 @@ class ContractIssuanceTest extends TestCase
             'tipe_pemohon' => 'badan_usaha',
             'nama_instansi' => 'PT Maju Bersama',
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'luas_diminta' => 400,
             'keterangan_lokasi_sebagian' => 'Sisi timur dekat jalan',
         ]);

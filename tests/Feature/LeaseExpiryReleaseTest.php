@@ -66,6 +66,7 @@ class LeaseExpiryReleaseTest extends TestCase
             'rencana_peruntukan' => 'Usaha kuliner',
             'durasi_sewa_tahun' => 1,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'approved',
             'tanggal_booking' => now()->subDays(30),
         ], $overrides));
@@ -178,6 +179,7 @@ class LeaseExpiryReleaseTest extends TestCase
                 'rencana_peruntukan' => 'Kios minuman',
                 'durasi_sewa_tahun' => 1,
                 'skema_pembayaran' => 'sekaligus',
+                'nilai_sewa_tahunan' => 60000000,
                 'selected_units' => [$expiring->id],
             ])->assertSessionMissing('error');
 
@@ -210,6 +212,7 @@ class LeaseExpiryReleaseTest extends TestCase
                 'rencana_peruntukan' => 'Kios minuman',
                 'durasi_sewa_tahun' => 1,
                 'skema_pembayaran' => 'sekaligus',
+                'nilai_sewa_tahunan' => 60000000,
                 'selected_units' => [$free->id],
             ])->assertSessionMissing('error');
 
@@ -231,6 +234,7 @@ class LeaseExpiryReleaseTest extends TestCase
                 'rencana_peruntukan' => 'Perpanjangan usaha',
                 'durasi_sewa_tahun' => 1,
                 'skema_pembayaran' => 'sekaligus',
+                'nilai_sewa_tahunan' => 60000000,
             ])->assertSessionHasNoErrors()->assertSessionMissing('error');
 
         $this->assertSame(2, Booking::where('asset_id', $asset->id)->count());

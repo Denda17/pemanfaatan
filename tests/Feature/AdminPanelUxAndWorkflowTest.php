@@ -50,6 +50,7 @@ class AdminPanelUxAndWorkflowTest extends TestCase
             'tipe_pemohon' => 'perusahaan',
             'durasi_sewa_tahun' => 3,
             'skema_pembayaran' => 'bertahap',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'approved',
             'tanggal_booking' => now(),
         ]);
@@ -87,6 +88,7 @@ class AdminPanelUxAndWorkflowTest extends TestCase
             'tipe_pemohon' => 'perorangan',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'approved',
             'tanggal_booking' => now(),
         ]);

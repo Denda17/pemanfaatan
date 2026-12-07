@@ -93,11 +93,14 @@ class FullRentalFlowTest extends TestCase
         $this->assertSame(4, $booking->documents()->count());
     }
 
-    private function changeStatus(Booking $booking, string $status): string
+    /**
+     * @param  array<string, mixed>  $extra  Isian form lain yang disimpan bersamaan dengan perubahan status.
+     */
+    private function changeStatus(Booking $booking, string $status, array $extra = []): string
     {
         Livewire::actingAs($this->admin)
             ->test(EditBooking::class, ['record' => $booking->id])
-            ->fillForm(['status' => $status])
+            ->fillForm(array_merge(['status' => $status], $extra))
             ->call('save');
 
         return $booking->fresh()->status;
@@ -148,13 +151,18 @@ class FullRentalFlowTest extends TestCase
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'pembayaran belum ada');
         $this->adminDocument($booking, 'REQ_BUKTI_BAYAR');
 
-        $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed'));
+        $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'nilai sewa PKS belum diisi');
+        $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed', ['nilai_sewa_tahunan' => 60000000]));
 
         $lease = AssetPemanfaatan::where('booking_id', $booking->id)->first();
         $this->assertNotNull($lease, 'PKS terbit harus menerbitkan kontrak yang dipantau.');
         $this->assertSame($booking->user_id, $lease->user_id);
         $this->assertSame('sewa_aktif', $lease->kategori_status);
         $this->assertNotNull($lease->tanggal_akhir);
+        $this->assertEquals(60000000, $lease->besaran_sewa_tahunan);
+        $this->assertEquals(60000000 * $booking->durasi_sewa_tahun, $lease->total_sewa);
+        $this->assertNotNull($booking->estimatedAnnualTariff(), 'aset dummy punya tarif katalog');
+        $this->assertEquals($booking->estimatedAnnualTariff(), $lease->estimasi_tarif_tahunan_saat_pks);
     }
 
     public function test_single_asset_partial_lease_runs_from_registration_to_signed_contract(): void
@@ -252,7 +260,8 @@ class FullRentalFlowTest extends TestCase
             ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
             ->callTableAction('verifikasi_lunas', $payment);
 
-        $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed'));
+        $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'nilai sewa PKS belum diisi');
+        $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed', ['nilai_sewa_tahunan' => 60000000]));
         $this->assertSame('tersewa', $asset->fresh()->status_ketersediaan);
     }
 

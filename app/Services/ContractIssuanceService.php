@@ -15,7 +15,7 @@ class ContractIssuanceService
 {
     /**
      * Idempoten: satu booking menghasilkan paling banyak satu kontrak.
-     * Besaran sewa sengaja dibiarkan kosong karena tarif hasil penilaian/negosiasi belum tercatat pada booking.
+     * Nilai sewa disalin dari booking (diinput petugas sebelum PKS ditandatangani), bersama salinan estimasi tarif aset.
      */
     public function issueFromBooking(Booking $booking): ?AssetPemanfaatan
     {
@@ -43,6 +43,9 @@ class ContractIssuanceService
                     'jenis_mitra' => $booking->isBadanUsaha() ? 'Swasta / Mitra' : 'Perorangan',
                     'kontak_mitra' => $booking->nomor_whatsapp,
                     'jangka_waktu_tahun' => $durasi,
+                    'besaran_sewa_tahunan' => $booking->nilai_sewa_tahunan,
+                    'total_sewa' => $booking->total_nilai_sewa ?? round((float) $booking->nilai_sewa_tahunan * $durasi, 2),
+                    'estimasi_tarif_tahunan_saat_pks' => $booking->estimatedAnnualTariff(),
                     'mekanisme_pembayaran' => $booking->skema_pembayaran === 'bertahap' ? 'Bertahap' : 'Sekaligus',
                     'nomor_kepgub' => $booking->kepgubDocument()?->nomor_dokumen,
                     'nomor_perjanjian' => $pks->nomor_dokumen,
@@ -58,7 +61,7 @@ class ContractIssuanceService
 
     private function describeLeasedObject(Booking $booking): string
     {
-        $parts = ["Kontrak diterbitkan otomatis dari booking {$booking->kode_booking}; besaran sewa belum ditetapkan."];
+        $parts = ["Kontrak diterbitkan otomatis dari booking {$booking->kode_booking}."];
 
         if ($booking->luas_diminta) {
             $luas = rtrim(rtrim(number_format((float) $booking->luas_diminta, 2, ',', '.'), '0'), ',');

@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -68,6 +69,7 @@ class PartialLeaseCapacityTest extends TestCase
             'rencana_peruntukan' => 'Usaha',
             'durasi_sewa_tahun' => 1,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'luas_diminta' => $area,
             'keterangan_lokasi_sebagian' => $area ? 'Sisi '.$user->id : null,
             'status' => $status,
@@ -112,7 +114,7 @@ class PartialLeaseCapacityTest extends TestCase
         $booking->update(['status' => 'contract_signed']);
     }
 
-    private function submitAs(User $user, Asset $asset, ?string $area): \Illuminate\Testing\TestResponse
+    private function submitAs(User $user, Asset $asset, ?string $area): TestResponse
     {
         return $this->actingAs($user)->post(route('booking.store', $asset->slug), array_filter([
             'tipe_pemohon' => 'perorangan',
@@ -121,6 +123,7 @@ class PartialLeaseCapacityTest extends TestCase
             'rencana_peruntukan' => 'Usaha',
             'durasi_sewa_tahun' => 1,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'luas_diminta' => $area,
             'keterangan_lokasi_sebagian' => $area ? 'Sisi barat' : null,
         ], fn ($value) => $value !== null));

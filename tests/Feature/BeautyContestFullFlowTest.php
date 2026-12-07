@@ -16,6 +16,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -72,6 +73,7 @@ class BeautyContestFullFlowTest extends TestCase
             'rencana_peruntukan' => 'Usaha kuliner '.$name,
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
         ])->assertSessionHasNoErrors();
 
         $booking = Booking::where('user_id', $user->id)->firstOrFail();
@@ -88,14 +90,17 @@ class BeautyContestFullFlowTest extends TestCase
         return $booking->fresh();
     }
 
-    private function editAsAdmin(Booking $booking): \Livewire\Features\SupportTesting\Testable
+    private function editAsAdmin(Booking $booking): Testable
     {
         return Livewire::actingAs($this->admin)->test(EditBooking::class, ['record' => $booking->id]);
     }
 
-    private function changeStatus(Booking $booking, string $status): string
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function changeStatus(Booking $booking, string $status, array $extra = []): string
     {
-        $this->editAsAdmin($booking)->fillForm(['status' => $status])->call('save');
+        $this->editAsAdmin($booking)->fillForm(array_merge(['status' => $status], $extra))->call('save');
 
         return $booking->fresh()->status;
     }
@@ -172,7 +177,8 @@ class BeautyContestFullFlowTest extends TestCase
         $this->assertSame('approved', $this->changeStatus($winner, 'approved'));
         $this->adminDocument($winner, 'REQ_PERJANJIAN_SEWA', '045/PKS/2026', now()->toDateString());
         $this->adminDocument($winner, 'REQ_BUKTI_BAYAR');
-        $this->assertSame('contract_signed', $this->changeStatus($winner, 'contract_signed'));
+        $this->assertSame('approved', $this->changeStatus($winner, 'contract_signed'), 'nilai sewa PKS belum diisi');
+        $this->assertSame('contract_signed', $this->changeStatus($winner, 'contract_signed', ['nilai_sewa_tahunan' => 60000000]));
 
         // Kontrak terbit untuk pemenang saja dan aset tersewa.
         $lease = AssetPemanfaatan::where('booking_id', $winner->id)->first();

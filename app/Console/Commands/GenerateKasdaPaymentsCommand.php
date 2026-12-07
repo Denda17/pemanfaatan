@@ -12,7 +12,7 @@ class GenerateKasdaPaymentsCommand extends Command
 {
     protected $signature = 'bmd:generate-kasda-payments';
 
-    protected $description = 'Menghasilkan termin setoran Kasda (STS / NTPN) untuk kontrak sewa BMD aktif';
+    protected $description = 'Menghasilkan termin setoran Kasda (STS / NTPN) untuk kontrak sewa BMD aktif hasil impor (kontrak hasil aplikasi dikecualikan: pembayarannya tercatat di booking)';
 
     public function handle(): int
     {
@@ -23,6 +23,7 @@ class GenerateKasdaPaymentsCommand extends Command
 
         $activeLeases = AssetPemanfaatan::where('kategori_status', 'sewa_aktif')
             ->whereNotNull('besaran_sewa_tahunan')
+            ->whereNull('booking_id')
             ->get();
 
         $countCreated = 0;
