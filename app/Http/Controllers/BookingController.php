@@ -349,6 +349,10 @@ class BookingController extends Controller
             if ($termin1Paid) {
                 return 'Setoran Termin ke-1 sudah dinyatakan lunas dan tidak dapat diunggah ulang.';
             }
+
+            if ($booking->expectedFirstPayment() === null) {
+                return 'Nominal pembayaran belum ditetapkan petugas. Bukti setor dapat diunggah setelah petugas UPTD menetapkan nilai sewa dan menginformasikan nominal yang harus dibayar.';
+            }
         }
 
         return null;
@@ -701,6 +705,7 @@ class BookingController extends Controller
                     ],
                     [
                         'tahun_ke' => 'Tahun ke-1',
+                        'nominal_kewajiban' => $booking->installmentAmount(),
                         'file_path' => $path,
                         'file_name' => $file->getClientOriginalName(),
                         'file_size' => $file->getSize(),
@@ -848,7 +853,7 @@ class BookingController extends Controller
                 'booking_id' => $booking->id,
                 'termin_ke' => $terminKe,
             ],
-            [
+            array_merge($terminKe === 1 ? ['nominal_kewajiban' => $booking->installmentAmount()] : [], [
                 'tahun_ke' => 'Tahun ke-'.$terminKe,
                 'nominal_disetor' => $validated['nominal_disetor'] ?? null,
                 'nomor_sts' => $validated['nomor_sts'] ?? null,
@@ -858,7 +863,7 @@ class BookingController extends Controller
                 'file_size' => $file->getSize(),
                 'status_pembayaran' => 'pending_verifikasi',
                 'catatan' => null,
-            ]
+            ])
         );
 
         // Jika termin_ke === 1, sinkronkan juga dengan REQ_BUKTI_BAYAR

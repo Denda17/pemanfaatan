@@ -44,6 +44,7 @@ class Booking extends Model
         'skema_pembayaran',
         'nilai_sewa_tahunan',
         'total_nilai_sewa',
+        'nominal_disetor_pertama',
         'proposal_bisnis_path',
         'status',
         'signing_reminder_stage',
@@ -70,6 +71,7 @@ class Booking extends Model
         'signing_reminder_stage' => 'integer',
         'nilai_sewa_tahunan' => 'decimal:2',
         'total_nilai_sewa' => 'decimal:2',
+        'nominal_disetor_pertama' => 'decimal:2',
         'luas_diminta' => 'decimal:2',
         'selected_unit_ids' => 'array',
         'tanggal_booking' => 'datetime',
@@ -141,6 +143,10 @@ class Booking extends Model
         });
 
         static::saved(function ($booking) {
+            if ($booking->wasChanged(['nilai_sewa_tahunan', 'total_nilai_sewa'])) {
+                $booking->syncFirstTerminAmount();
+            }
+
             if ($booking->wasChanged('status')) {
                 $booking->syncUnitStatuses();
                 $booking->asset?->syncBookingStatus();
@@ -1016,6 +1022,41 @@ class Booking extends Model
         $deadline = $this->signingDeadline();
 
         return $deadline !== null && $this->status !== 'contract_signed' && now()->gt($deadline);
+    }
+
+    /**
+     * Nominal pembayaran pertama yang harus disetor penyewa: Termin 1 (tarif × faktor) pada skema bertahap,
+     * atau total kontrak pada skema sekaligus. Null selama petugas belum menetapkan nilai sewa.
+     */
+    public function expectedFirstPayment(): ?float
+    {
+        if ($this->nilai_sewa_tahunan === null || (float) $this->nilai_sewa_tahunan <= 0) {
+            return null;
+        }
+
+        if ($this->skema_pembayaran === 'bertahap') {
+            return $this->installmentAmount();
+        }
+
+        return $this->total_nilai_sewa !== null && (float) $this->total_nilai_sewa > 0
+            ? (float) $this->total_nilai_sewa
+            : $this->contractTotalValue((float) $this->nilai_sewa_tahunan);
+    }
+
+    /**
+     * Samakan nominal Termin 1 yang belum lunas dengan nilai sewa terbaru. Termin berikutnya tidak disentuh
+     * karena nominalnya ditetapkan petugas saat kode bayar diterbitkan.
+     */
+    public function syncFirstTerminAmount(): void
+    {
+        if ($this->skema_pembayaran !== 'bertahap') {
+            return;
+        }
+
+        $this->payments()
+            ->where('termin_ke', 1)
+            ->where('status_pembayaran', '!=', 'lunas')
+            ->update(['nominal_kewajiban' => $this->installmentAmount()]);
     }
 
     /**

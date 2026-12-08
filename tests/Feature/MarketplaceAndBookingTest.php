@@ -91,6 +91,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Pusat Inkubasi Bisnis & Coffee Shop Komunitas',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'bertahap',
+            'nilai_sewa_tahunan' => 60000000,
         ];
 
         // Tamu tanpa login dialihkan ke halaman login
@@ -139,6 +140,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Pusat Distribusi Logistik Regional',
             'durasi_sewa_tahun' => 10,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
         ]);
         $failResponse->assertSessionHasErrors('proposal_bisnis');
 
@@ -150,6 +152,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Pusat Distribusi Logistik Regional',
             'durasi_sewa_tahun' => 11,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
         ]);
         $overLimitResponse->assertSessionHasErrors('durasi_sewa_tahun');
 
@@ -163,6 +166,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Pusat Distribusi Logistik Regional',
             'durasi_sewa_tahun' => 10,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'proposal_bisnis' => $file,
         ]);
 
@@ -370,6 +374,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Uji Coba Booking Aset Tersewa',
             'durasi_sewa_tahun' => 1,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
         ];
         $bookingResponse = $this->actingAs($user, 'web')->post('/aset/'.$rentedAsset->slug.'/booking', $postData);
         $bookingResponse->assertSessionHas('error', 'Maaf, aset ini sedang dalam masa sewa aktif.');
@@ -669,6 +674,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Pengembangan Kantor Cabang',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
         ]);
         $failBusiness->assertSessionHasErrors('nama_instansi');
 
@@ -683,6 +689,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Pengembangan Kantor Cabang',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
         ]);
 
         $bookingBiz = Booking::where('nomor_whatsapp', '081298765432')->latest()->first();
@@ -705,6 +712,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Usaha Percetakan dan Sablon',
             'durasi_sewa_tahun' => 1,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
         ]);
 
         $bookingIndiv = Booking::where('nomor_whatsapp', '081311223344')->latest()->first();
@@ -732,6 +740,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Sentra Kuliner Kreatif',
             'durasi_sewa_tahun' => 3,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'pending',
             'tanggal_booking' => now(),
         ]);
@@ -798,6 +807,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Kafe Literasi',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'bertahap',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'pending',
             'tanggal_booking' => now(),
         ]);
@@ -839,6 +849,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Toko Buku',
             'durasi_sewa_tahun' => 3,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'pending',
             'tanggal_booking' => now(),
         ]);
@@ -872,6 +883,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Pusat Logistik Terpadu',
             'durasi_sewa_tahun' => 7,
             'skema_pembayaran' => 'bertahap',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'pending',
             'tanggal_booking' => now(),
         ]);
@@ -923,6 +935,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Kafe',
             'durasi_sewa_tahun' => 3,
             'skema_pembayaran' => 'bertahap',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'pending',
             'tanggal_booking' => now(),
         ]);
@@ -937,6 +950,7 @@ class MarketplaceAndBookingTest extends TestCase
             'rencana_peruntukan' => 'Kios',
             'durasi_sewa_tahun' => 1,
             'skema_pembayaran' => 'sekaligus',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'pending',
             'tanggal_booking' => now(),
         ]);

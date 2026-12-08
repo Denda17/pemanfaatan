@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\BookingResource\RelationManagers;
 
+use App\Models\BookingDocument;
 use App\Models\BookingRequirement;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -40,6 +41,19 @@ class DocumentsRelationManager extends RelationManager
     private function requiresNumberAndDate(mixed $requirementId): bool
     {
         return $this->isKepgubRequirement($requirementId) || $this->isPksRequirement($requirementId);
+    }
+
+    /**
+     * Bukti setor pelunasan pada skema sekaligus: nominalnya dicatat saat petugas memverifikasi.
+     */
+    public static function isLumpSumProof(BookingDocument $document): bool
+    {
+        return $document->requirement?->kode === 'REQ_BUKTI_BAYAR' && $document->booking?->skema_pembayaran !== 'bertahap';
+    }
+
+    public static function differs(mixed $deposited, ?float $expected): bool
+    {
+        return $expected !== null && filled($deposited) && abs((float) $deposited - $expected) > 0.5;
     }
 
     public function form(Form $form): Form
@@ -286,10 +300,56 @@ class DocumentsRelationManager extends RelationManager
                     ->iconButton()
                     ->requiresConfirmation()
                     ->visible(fn ($record): bool => $record->status_verifikasi !== 'verified')
-                    ->action(fn ($record) => $record->update([
-                        'status_verifikasi' => 'verified',
-                        'admin_id' => Auth::id(),
-                    ])),
+                    ->fillForm(fn ($record): array => static::isLumpSumProof($record)
+                        ? ['nominal_disetor' => $record->booking->nominal_disetor_pertama ?? $record->booking->expectedFirstPayment()]
+                        : [])
+                    ->form(fn ($record): array => static::isLumpSumProof($record) ? [
+                        Forms\Components\TextInput::make('nominal_disetor')
+                            ->label('Nominal Disetor (Rp) sesuai mutasi RKUD')
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->required()
+                            ->minValue(1)
+                            ->live(onBlur: true),
+
+                        Forms\Components\Placeholder::make('pembanding_nominal')
+                            ->label('Nominal yang Seharusnya')
+                            ->content(function (Forms\Get $get) use ($record): string {
+                                $expected = $record->booking->expectedFirstPayment();
+
+                                if ($expected === null) {
+                                    return 'Nilai sewa belum ditetapkan pada booking ini.';
+                                }
+
+                                $text = 'Rp '.number_format($expected, 0, ',', '.');
+
+                                return static::differs($get('nominal_disetor'), $expected)
+                                    ? "{$text} — SELISIH dengan nominal disetor, isi catatan selisih di bawah."
+                                    : "{$text} — sesuai.";
+                            }),
+
+                        Forms\Components\Textarea::make('catatan_selisih')
+                            ->label('Catatan Selisih (terlihat oleh pemohon)')
+                            ->rows(2)
+                            ->required(fn (Forms\Get $get): bool => static::differs($get('nominal_disetor'), $record->booking->expectedFirstPayment())),
+                    ] : [])
+                    ->action(function ($record, array $data): void {
+                        $update = [
+                            'status_verifikasi' => 'verified',
+                            'admin_id' => Auth::id(),
+                        ];
+
+                        if (static::isLumpSumProof($record)) {
+                            $expected = $record->booking->expectedFirstPayment();
+                            $record->booking->update(['nominal_disetor_pertama' => $data['nominal_disetor']]);
+
+                            if (static::differs($data['nominal_disetor'], $expected) && filled($data['catatan_selisih'] ?? null)) {
+                                $update['catatan'] = 'Selisih setoran: '.$data['catatan_selisih'];
+                            }
+                        }
+
+                        $record->update($update);
+                    }),
                 Tables\Actions\Action::make('minta_revisi')
                     ->label('Minta Revisi')
                     ->tooltip('Minta Revisi Dokumen')

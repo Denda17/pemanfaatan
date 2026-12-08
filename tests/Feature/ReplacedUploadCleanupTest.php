@@ -44,6 +44,7 @@ class ReplacedUploadCleanupTest extends TestCase
             'tipe_pemohon' => 'perorangan',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => $scheme,
+            'nilai_sewa_tahunan' => 60000000,
             'rencana_peruntukan' => 'Usaha kuliner',
             'status' => 'document_review',
             'tanggal_booking' => now(),

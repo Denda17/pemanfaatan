@@ -25,6 +25,23 @@ class TerminPaymentsRelationManager extends RelationManager
         return $ownerRecord->skema_pembayaran === 'bertahap';
     }
 
+    /**
+     * Nominal yang seharusnya disetor: kewajiban pada baris termin, atau Termin 1 menurut nilai sewa booking.
+     */
+    public static function expectedAmount(BookingPayment $payment): ?float
+    {
+        if ($payment->nominal_kewajiban !== null) {
+            return (float) $payment->nominal_kewajiban;
+        }
+
+        return (int) $payment->termin_ke === 1 ? $payment->booking?->installmentAmount() : null;
+    }
+
+    public static function differs(mixed $deposited, ?float $expected): bool
+    {
+        return $expected !== null && filled($deposited) && abs((float) $deposited - $expected) > 0.5;
+    }
+
     public function form(Form $form): Form
     {
         return $form
@@ -274,17 +291,54 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->modalHeading('Konfirmasi Pengesahan Setoran Kasda')
                     ->modalDescription('Pastikan dana setoran sewa ini telah benar-benar masuk dan terkonfirmasi pada mutasi Rekening Kas Umum Daerah (RKUD) Bank BJB.')
                     ->visible(fn (BookingPayment $record) => $record->status_pembayaran !== 'lunas' && ! empty($record->file_path))
-                    ->action(function (BookingPayment $record) {
+                    ->fillForm(fn (BookingPayment $record): array => [
+                        'nominal_disetor' => $record->nominal_disetor ?? static::expectedAmount($record),
+                    ])
+                    ->form(fn (BookingPayment $record): array => [
+                        Forms\Components\TextInput::make('nominal_disetor')
+                            ->label('Nominal Disetor (Rp) sesuai mutasi RKUD')
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->required()
+                            ->minValue(1)
+                            ->live(onBlur: true),
+
+                        Forms\Components\Placeholder::make('pembanding_nominal')
+                            ->label('Nominal yang Seharusnya')
+                            ->content(function (Forms\Get $get) use ($record): string {
+                                $expected = static::expectedAmount($record);
+
+                                if ($expected === null) {
+                                    return 'Belum ada nominal kewajiban pada termin ini.';
+                                }
+
+                                $text = 'Rp '.number_format($expected, 0, ',', '.');
+
+                                return static::differs($get('nominal_disetor'), $expected)
+                                    ? "{$text} — SELISIH dengan nominal disetor, isi catatan selisih di bawah."
+                                    : "{$text} — sesuai.";
+                            }),
+
+                        Forms\Components\Textarea::make('catatan_selisih')
+                            ->label('Catatan Selisih (terlihat oleh penyewa)')
+                            ->rows(2)
+                            ->required(fn (Forms\Get $get): bool => static::differs($get('nominal_disetor'), static::expectedAmount($record))),
+                    ])
+                    ->action(function (BookingPayment $record, array $data) {
+                        $differs = static::differs($data['nominal_disetor'], static::expectedAmount($record));
+
                         $record->update([
+                            'nominal_disetor' => $data['nominal_disetor'],
+                            'catatan' => $differs && filled($data['catatan_selisih'] ?? null) ? 'Selisih setoran: '.$data['catatan_selisih'] : $record->catatan,
                             'status_pembayaran' => 'lunas',
                             'verified_by' => Auth::id(),
                             'verified_at' => now(),
                         ]);
 
                         Notification::make()
-                            ->title('Setoran Kasda Disahkan')
-                            ->body("Termin ke-{$record->termin_ke} berhasil disahkan lunas.")
-                            ->success()
+                            ->title($differs ? 'Setoran Disahkan dengan Selisih' : 'Setoran Kasda Disahkan')
+                            ->body("Termin ke-{$record->termin_ke} disahkan lunas".($differs ? ' dengan catatan selisih nominal.' : '.'))
+                            ->color($differs ? 'warning' : 'success')
                             ->send();
                     }),
 

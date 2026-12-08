@@ -342,6 +342,36 @@ class BookingResource extends Resource
                                                 return "Dibayar per tahun ({$record->durasi_sewa_tahun} tahun): tarif × {$percent}".($termin !== null ? ' = Rp '.number_format($termin, 0, ',', '.').' per termin.' : '.');
                                             }),
 
+                                        Forms\Components\Placeholder::make('nominal_setoran_pertama')
+                                            ->label('Setoran Pertama Penyewa')
+                                            ->content(function (Forms\Get $get, ?Booking $record): string {
+                                                if (! $record) {
+                                                    return '-';
+                                                }
+
+                                                $annual = filled($get('nilai_sewa_tahunan')) ? (float) $get('nilai_sewa_tahunan') : null;
+                                                $expected = $record->skema_pembayaran === 'bertahap'
+                                                    ? $record->installmentAmount($annual)
+                                                    : (filled($get('total_nilai_sewa')) ? (float) $get('total_nilai_sewa') : ($annual !== null ? $record->contractTotalValue($annual) : null));
+
+                                                if ($expected === null) {
+                                                    return 'Nilai sewa belum diisi: penyewa belum dapat mengunggah bukti setor.';
+                                                }
+
+                                                $text = 'Harus disetor Rp '.number_format($expected, 0, ',', '.');
+                                                $deposited = $record->skema_pembayaran === 'bertahap'
+                                                    ? $record->payments()->where('termin_ke', 1)->where('status_pembayaran', 'lunas')->value('nominal_disetor')
+                                                    : $record->nominal_disetor_pertama;
+
+                                                if ($deposited === null) {
+                                                    return $text.'; belum ada setoran yang disahkan.';
+                                                }
+
+                                                $differs = abs((float) $deposited - $expected) > 0.5;
+
+                                                return $text.'; tercatat disetor Rp '.number_format((float) $deposited, 0, ',', '.').($differs ? ' — SELISIH, periksa kembali.' : ' — sesuai.');
+                                            }),
+
                                         Forms\Components\TextInput::make('total_nilai_sewa')
                                             ->label('Total Nilai Sewa Kontrak (Rp)')
                                             ->numeric()

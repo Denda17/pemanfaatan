@@ -107,6 +107,7 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
             'nama_instansi' => 'PT Mitra Mandiri',
             'durasi_sewa_tahun' => 3,
             'skema_pembayaran' => 'bertahap',
+            'nilai_sewa_tahunan' => 60000000,
             'status' => 'pending',
             'tanggal_booking' => now(),
         ]);

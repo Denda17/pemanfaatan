@@ -848,6 +848,25 @@
                                                 {{ $req->deskripsi }}
                                             @endif
                                         </p>
+                                        @if($req->kode === 'REQ_BUKTI_BAYAR' && !$isVerified)
+                                            @php $expectedPayment = $booking->expectedFirstPayment(); @endphp
+                                            @if($expectedPayment !== null)
+                                                <p class="mt-2 text-xs font-extrabold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 inline-block" data-field="nominal-pembayaran-pertama">
+                                                    Nominal yang harus disetor: Rp {{ number_format($expectedPayment, 0, ',', '.') }}
+                                                    <span class="font-semibold text-emerald-800">
+                                                        @if($booking->skema_pembayaran === 'bertahap')
+                                                            (Termin 1 = tarif per tahun &times; faktor penyesuaian {{ rtrim(rtrim(number_format($booking->paymentFactor() * 100, 2, ',', '.'), '0'), ',') }}%)
+                                                        @else
+                                                            (pelunasan seluruh masa sewa)
+                                                        @endif
+                                                    </span>
+                                                </p>
+                                            @else
+                                                <p class="mt-2 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 inline-block" data-field="nominal-pembayaran-belum-ada">
+                                                    Nominal pembayaran belum ditetapkan petugas. Anda akan diberi tahu setelah nilai sewa ditetapkan.
+                                                </p>
+                                            @endif
+                                        @endif
 
                                         @if($isAddendumReq)
                                             @if($docsForReq->isNotEmpty())
@@ -1082,6 +1101,10 @@
                                         <span>Unggah Berkas Perbaikan</span>
                                     </button>
                                 </form>
+                            @elseif(!$isBatchMode && $req->kode === 'REQ_BUKTI_BAYAR' && $canUpload && !$isVerified && $booking->expectedFirstPayment() === null)
+                                <div class="mt-3.5 pt-3 border-t border-gray-200/80 text-[11px] text-gray-500 font-medium">
+                                    Unggah bukti setor dibuka setelah petugas menetapkan nilai sewa dan nominal pembayaran.
+                                </div>
                             @elseif(!$isBatchMode && $req->kode === 'REQ_BUKTI_BAYAR' && $canUpload && !$isVerified)
                                 <form action="{{ route('booking.upload-dokumen', $booking->kode_booking) }}" method="POST" enctype="multipart/form-data" class="mt-3.5 pt-3 border-t border-gray-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                                     @csrf
@@ -1287,7 +1310,7 @@
                                     $hasIssuedCode = $terminPayment?->hasIssuedPaymentCode() ?? false;
                                     $kodePembayaran = $terminPayment?->kode_pembayaran;
                                     $kodeBayarUrl = $terminPayment?->kode_bayar_file_url;
-                                    $nominalKewajiban = $terminPayment?->nominal_kewajiban;
+                                    $nominalKewajiban = $terminPayment?->nominal_kewajiban ?? ($t === 1 ? $booking->installmentAmount() : null);
 
                                     $btnColorClass = match ($dueUrgency) {
                                         'overdue' => 'bg-rose-600 hover:bg-rose-700 text-white',

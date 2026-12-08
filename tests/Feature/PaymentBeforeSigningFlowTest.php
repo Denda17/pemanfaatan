@@ -161,7 +161,7 @@ class PaymentBeforeSigningFlowTest extends TestCase
 
         Livewire::actingAs($this->admin())
             ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
-            ->callTableAction('verifikasi_lunas', $payment);
+            ->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => $payment->nominal_kewajiban]);
 
         $this->sign($booking);
         $this->assertSame('contract_signed', $booking->fresh()->status);
