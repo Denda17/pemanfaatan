@@ -6,9 +6,13 @@ use App\Models\BookingDocument;
 use App\Models\BookingRequirement;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Components\Tab;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
+use Filament\Tables\Actions\Action;
+use Filament\Tables\Actions\CreateAction;
+use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -44,16 +48,34 @@ class DocumentsRelationManager extends RelationManager
     }
 
     /**
-     * Bukti setor pelunasan pada skema sekaligus: nominalnya dicatat saat petugas memverifikasi.
+     * Pesan penolakan bila PKS dicatat sebelum setoran pertama lunas (juga dijaga di model BookingDocument).
      */
-    public static function isLumpSumProof(BookingDocument $document): bool
+    private function pksBlockedMessage(mixed $requirementId): ?string
     {
-        return $document->requirement?->kode === 'REQ_BUKTI_BAYAR' && $document->booking?->skema_pembayaran !== 'bertahap';
+        if (blank($requirementId)) {
+            return null;
+        }
+
+        return BookingDocument::blockedMessageFor(
+            $this->getOwnerRecord(),
+            BookingRequirement::whereKey($requirementId)->value('kode'),
+        );
     }
 
-    public static function differs(mixed $deposited, ?float $expected): bool
+    /**
+     * Hentikan aksi dengan pemberitahuan jelas bila PKS belum boleh dicatat.
+     */
+    private function haltIfPksBlocked(mixed $requirementId, Action $action): void
     {
-        return $expected !== null && filled($deposited) && abs((float) $deposited - $expected) > 0.5;
+        if ($message = $this->pksBlockedMessage($requirementId)) {
+            Notification::make()
+                ->title('PKS Belum Dapat Dicatat')
+                ->body($message)
+                ->danger()
+                ->send();
+
+            $action->halt();
+        }
     }
 
     public function form(Form $form): Form
@@ -69,10 +91,6 @@ class DocumentsRelationManager extends RelationManager
                             ->pluck('nama_persyaratan', 'id')
                             ->toArray();
 
-                        $mitraReqs = BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')
-                            ->pluck('nama_persyaratan', 'id')
-                            ->toArray();
-
                         $pemohonReqs = BookingRequirement::where('kategori', 'pemohon')
                             ->orderBy('urutan')
                             ->pluck('nama_persyaratan', 'id')
@@ -80,8 +98,7 @@ class DocumentsRelationManager extends RelationManager
 
                         return [
                             '1. Berkas Administrasi & Penetapan Sewa (Diinput Admin UPTD)' => $adminReqs,
-                            '2. Khusus Diinput oleh Mitra Penyewa' => $mitraReqs,
-                            '3. Berkas Pengajuan Pemohon' => $pemohonReqs,
+                            '2. Berkas Pengajuan Pemohon' => $pemohonReqs,
                         ];
                     })
                     ->searchable()
@@ -104,15 +121,15 @@ class DocumentsRelationManager extends RelationManager
                             return null;
                         }
 
-                        if ($req->kode === 'REQ_BUKTI_BAYAR') {
-                            return 'Perhatian: Berkas Bukti Bayar secara SOP diunggah langsung oleh Mitra Penyewa melalui portal status permohonan. Admin dapat menginput jika mitra menyerahkan bukti setor fisik/offline.';
-                        }
-
                         if ($req->kode === 'REQ_KEPUTUSAN_GUBERNUR') {
                             return 'Hasil tahap Persetujuan Gubernur. Isi nomor dan TANGGAL PENANDATANGANAN sesuai Keputusan Gubernur (bukan tanggal diterima UPTD): tanggal ini memulai batas 3 bulan penandatanganan PKS.';
                         }
 
                         if ($req->kode === 'REQ_PERJANJIAN_SEWA') {
+                            if ($blocked = $this->pksBlockedMessage($reqId)) {
+                                return $blocked;
+                            }
+
                             return 'Isi nomor dan TANGGAL PENANDATANGANAN PKS: tanggal ini menjadi awal masa sewa dan dasar pemantauan jatuh tempo kontrak.';
                         }
 
@@ -202,10 +219,6 @@ class DocumentsRelationManager extends RelationManager
                             return null;
                         }
 
-                        if ($record->requirement->kode === 'REQ_BUKTI_BAYAR') {
-                            return 'Khusus Diinput oleh Mitra Penyewa';
-                        }
-
                         if ($record->requirement->diunggah_oleh === 'admin') {
                             return 'Diterbitkan & Diinput Admin UPTD';
                         }
@@ -283,8 +296,9 @@ class DocumentsRelationManager extends RelationManager
                     ]),
             ])
             ->headerActions([
-                Tables\Actions\CreateAction::make()
+                CreateAction::make()
                     ->label('Input Berkas Dokumen')
+                    ->before(fn (array $data, CreateAction $action) => $this->haltIfPksBlocked($data['booking_requirement_id'] ?? null, $action))
                     ->mutateFormDataUsing(function (array $data): array {
                         $data['admin_id'] = Auth::id();
 
@@ -292,7 +306,7 @@ class DocumentsRelationManager extends RelationManager
                     }),
             ])
             ->actions([
-                Tables\Actions\Action::make('verifikasi')
+                Action::make('verifikasi')
                     ->label('Verifikasi')
                     ->tooltip('Verifikasi Dokumen')
                     ->icon('heroicon-o-check-circle')
@@ -300,57 +314,15 @@ class DocumentsRelationManager extends RelationManager
                     ->iconButton()
                     ->requiresConfirmation()
                     ->visible(fn ($record): bool => $record->status_verifikasi !== 'verified')
-                    ->fillForm(fn ($record): array => static::isLumpSumProof($record)
-                        ? ['nominal_disetor' => $record->booking->nominal_disetor_pertama ?? $record->booking->expectedFirstPayment()]
-                        : [])
-                    ->form(fn ($record): array => static::isLumpSumProof($record) ? [
-                        Forms\Components\TextInput::make('nominal_disetor')
-                            ->label('Nominal Disetor (Rp) sesuai mutasi RKUD')
-                            ->numeric()
-                            ->prefix('Rp')
-                            ->required()
-                            ->minValue(1)
-                            ->live(onBlur: true),
+                    ->action(function ($record, Action $action): void {
+                        $this->haltIfPksBlocked($record->booking_requirement_id, $action);
 
-                        Forms\Components\Placeholder::make('pembanding_nominal')
-                            ->label('Nominal yang Seharusnya')
-                            ->content(function (Forms\Get $get) use ($record): string {
-                                $expected = $record->booking->expectedFirstPayment();
-
-                                if ($expected === null) {
-                                    return 'Nilai sewa belum ditetapkan pada booking ini.';
-                                }
-
-                                $text = 'Rp '.number_format($expected, 0, ',', '.');
-
-                                return static::differs($get('nominal_disetor'), $expected)
-                                    ? "{$text} — SELISIH dengan nominal disetor, isi catatan selisih di bawah."
-                                    : "{$text} — sesuai.";
-                            }),
-
-                        Forms\Components\Textarea::make('catatan_selisih')
-                            ->label('Catatan Selisih (terlihat oleh pemohon)')
-                            ->rows(2)
-                            ->required(fn (Forms\Get $get): bool => static::differs($get('nominal_disetor'), $record->booking->expectedFirstPayment())),
-                    ] : [])
-                    ->action(function ($record, array $data): void {
-                        $update = [
+                        $record->update([
                             'status_verifikasi' => 'verified',
                             'admin_id' => Auth::id(),
-                        ];
-
-                        if (static::isLumpSumProof($record)) {
-                            $expected = $record->booking->expectedFirstPayment();
-                            $record->booking->update(['nominal_disetor_pertama' => $data['nominal_disetor']]);
-
-                            if (static::differs($data['nominal_disetor'], $expected) && filled($data['catatan_selisih'] ?? null)) {
-                                $update['catatan'] = 'Selisih setoran: '.$data['catatan_selisih'];
-                            }
-                        }
-
-                        $record->update($update);
+                        ]);
                     }),
-                Tables\Actions\Action::make('minta_revisi')
+                Action::make('minta_revisi')
                     ->label('Minta Revisi')
                     ->tooltip('Minta Revisi Dokumen')
                     ->icon('heroicon-o-arrow-uturn-left')
@@ -368,7 +340,8 @@ class DocumentsRelationManager extends RelationManager
                         'catatan' => $data['catatan'],
                         'admin_id' => Auth::id(),
                     ])),
-                Tables\Actions\EditAction::make(),
+                EditAction::make()
+                    ->before(fn (array $data, EditAction $action) => $this->haltIfPksBlocked($data['booking_requirement_id'] ?? null, $action)),
                 Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -32,8 +33,33 @@ class BookingDocument extends Model implements HasMedia
         'file_size' => 'integer',
     ];
 
+    public const PKS_BLOCKED_MESSAGE = 'Dokumen Perjanjian Sewa (PKS) belum dapat dibuat, diubah, atau diverifikasi sebelum setoran uang sewa pertama diverifikasi dan disahkan lunas oleh petugas.';
+
+    /**
+     * Pesan penolakan bila dokumen untuk persyaratan ini tidak boleh dicatat pada booking tersebut, atau null.
+     * PKS baru boleh dicatat setelah setoran pertama (pelunasan sekaligus / Termin 1) disahkan lunas.
+     */
+    public static function blockedMessageFor(?Booking $booking, ?string $requirementCode): ?string
+    {
+        if ($requirementCode !== 'REQ_PERJANJIAN_SEWA' || ! $booking || $booking->isFirstPaymentSettled()) {
+            return null;
+        }
+
+        return self::PKS_BLOCKED_MESSAGE;
+    }
+
     protected static function booted(): void
     {
+        static::saving(function (BookingDocument $document): void {
+            if ($document->status_verifikasi === 'not_processed') {
+                return;
+            }
+
+            if ($message = static::blockedMessageFor($document->booking, $document->requirement?->kode)) {
+                throw ValidationException::withMessages(['booking_requirement_id' => $message]);
+            }
+        });
+
         // Tanggal Keputusan Gubernur memulai batas 3 bulan penandatanganan PKS: setiap pencatatan/perubahan dijejak.
         static::created(function (BookingDocument $document): void {
             $document->recordKepgubAudit(null, null);
