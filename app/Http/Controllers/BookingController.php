@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class BookingController extends Controller
 {
@@ -451,7 +452,7 @@ class BookingController extends Controller
      * Kirim surat hasil generate lalu hapus berkas sementaranya: isinya data pemohon dan tidak boleh menumpuk.
      * Hanya berkas di folder sementara yang dihapus; bila generator mengembalikan templat asli, templat dibiarkan.
      */
-    private function downloadGeneratedLetter(string $path, string $downloadName): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    private function downloadGeneratedLetter(string $path, string $downloadName): BinaryFileResponse
     {
         $response = response()->download($path, $downloadName);
         $tempDir = realpath(storage_path('app/temp-documents'));
