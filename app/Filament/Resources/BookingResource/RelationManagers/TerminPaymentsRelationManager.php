@@ -16,13 +16,25 @@ class TerminPaymentsRelationManager extends RelationManager
 {
     protected static string $relationship = 'payments';
 
-    protected static ?string $title = 'Riwayat Setoran Termin Kasda (Skema Bertahap)';
-
     protected static ?string $modelLabel = 'Setoran Termin Kasda';
+
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return $ownerRecord->skema_pembayaran === 'bertahap'
+            ? 'Riwayat Setoran Termin Kasda (Skema Bertahap)'
+            : 'Pelunasan Uang Sewa (Sekaligus)';
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord->skema_pembayaran === 'bertahap';
+        return true;
+    }
+
+    public static function terminLabel(BookingPayment $payment): string
+    {
+        return $payment->booking?->skema_pembayaran === 'bertahap'
+            ? 'Termin ke-'.$payment->termin_ke
+            : 'Pelunasan Uang Sewa (Sekaligus)';
     }
 
     /**
@@ -34,7 +46,7 @@ class TerminPaymentsRelationManager extends RelationManager
             return (float) $payment->nominal_kewajiban;
         }
 
-        return (int) $payment->termin_ke === 1 ? $payment->booking?->installmentAmount() : null;
+        return (int) $payment->termin_ke === 1 ? $payment->booking?->expectedFirstPayment() : null;
     }
 
     public static function differs(mixed $deposited, ?float $expected): bool
@@ -63,15 +75,15 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->label('Nominal Tagihan / Kewajiban (Rp)')
                     ->numeric()
                     ->prefix('Rp')
-                    ->default(fn (): ?float => $this->getOwnerRecord()->installmentAmount())
-                    ->helperText('Terisi dari nilai sewa PKS × faktor penyesuaian pembayaran bertahap.'),
+                    ->default(fn (): ?float => $this->getOwnerRecord()->expectedFirstPayment())
+                    ->helperText('Terisi dari nilai sewa: total kontrak (sekaligus) atau tarif tahunan × faktor penyesuaian (bertahap).'),
 
                 Forms\Components\TextInput::make('kode_pembayaran')
                     ->label('Kode Pembayaran / Billing Kasda')
                     ->maxLength(100),
 
                 Forms\Components\FileUpload::make('kode_bayar_file_path')
-                    ->label('Berkas Kode Bayar / Surat Tagihan (PDF/Gambar)')
+                    ->label('Surat Pemberitahuan Pembayaran (PDF/Gambar)')
                     ->disk('local')
                     ->directory('booking-termin-billing')
                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
@@ -135,7 +147,7 @@ class TerminPaymentsRelationManager extends RelationManager
             ->columns([
                 Tables\Columns\TextColumn::make('termin_ke')
                     ->label('Termin')
-                    ->formatStateUsing(fn ($state) => 'Termin ke-'.$state)
+                    ->formatStateUsing(fn ($state, BookingPayment $record): string => static::terminLabel($record))
                     ->description(fn (BookingPayment $record): string => $record->tahun_ke ?: '-')
                     ->sortable()
                     ->weight('bold'),
@@ -214,7 +226,7 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->label(fn (BookingPayment $record): string => $record->hasIssuedPaymentCode() ? 'Perbarui Kode Bayar' : 'Upload Kode Bayar')
                     ->icon('heroicon-o-qr-code')
                     ->color('info')
-                    ->visible(fn (BookingPayment $record): bool => $record->termin_ke >= 2 && $record->status_pembayaran !== 'lunas')
+                    ->visible(fn (BookingPayment $record): bool => $record->status_pembayaran !== 'lunas')
                     ->form(fn (BookingPayment $record): array => [
                         Forms\Components\TextInput::make('kode_pembayaran')
                             ->label('Kode Pembayaran / Kode Billing')
@@ -223,7 +235,8 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->maxLength(100),
 
                         Forms\Components\FileUpload::make('kode_bayar_file_path')
-                            ->label('Upload Berkas Kode Bayar / Surat Tagihan (Opsional)')
+                            ->label((int) $record->termin_ke === 1 ? 'Surat Pemberitahuan Pembayaran (PDF/Gambar)' : 'Surat Pemberitahuan Pembayaran (Opsional)')
+                            ->required((int) $record->termin_ke === 1)
                             ->disk('local')
                             ->directory('booking-termin-billing')
                             ->default($record->kode_bayar_file_path)
@@ -240,7 +253,7 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->label('Nominal Tagihan (Rp)')
                             ->numeric()
                             ->prefix('Rp')
-                            ->default($record->nominal_kewajiban ?? $record->booking?->installmentAmount()),
+                            ->default(static::expectedAmount($record)),
 
                         Forms\Components\Textarea::make('catatan')
                             ->label('Catatan untuk Penyewa')
@@ -248,6 +261,26 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->rows(2),
                     ])
                     ->action(function (BookingPayment $record, array $data): void {
+                        if ((int) $record->termin_ke === 1 && $record->booking?->status !== 'approved') {
+                            Notification::make()
+                                ->title('Kode Billing Belum Dapat Diterbitkan')
+                                ->body('Kode billing setoran pertama hanya dapat diterbitkan selama status permohonan Disetujui Gubernur.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        if ((int) $record->termin_ke === 1 && empty($data['kode_bayar_file_path'])) {
+                            Notification::make()
+                                ->title('Surat Pemberitahuan Pembayaran Belum Diunggah')
+                                ->body('Unggah surat pemberitahuan pembayaran untuk menerbitkan kode billing setoran pertama.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
                         if (empty($data['kode_pembayaran']) && empty($data['kode_bayar_file_path'])) {
                             Notification::make()
                                 ->title('Kode Bayar Belum Diisi')
@@ -271,7 +304,7 @@ class TerminPaymentsRelationManager extends RelationManager
 
                         Notification::make()
                             ->title('Kode Pembayaran Diterbitkan')
-                            ->body("Kode pembayaran Termin ke-{$record->termin_ke} telah tersedia untuk penyewa.")
+                            ->body('Kode pembayaran dan surat pemberitahuan pembayaran ('.static::terminLabel($record).') telah tersedia untuk penyewa.')
                             ->success()
                             ->send();
                     }),
@@ -335,9 +368,13 @@ class TerminPaymentsRelationManager extends RelationManager
                             'verified_at' => now(),
                         ]);
 
+                        if ((int) $record->termin_ke === 1) {
+                            $record->booking?->update(['nominal_disetor_pertama' => $data['nominal_disetor']]);
+                        }
+
                         Notification::make()
                             ->title($differs ? 'Setoran Disahkan dengan Selisih' : 'Setoran Kasda Disahkan')
-                            ->body("Termin ke-{$record->termin_ke} disahkan lunas".($differs ? ' dengan catatan selisih nominal.' : '.'))
+                            ->body(static::terminLabel($record).' disahkan lunas'.($differs ? ' dengan catatan selisih nominal.' : '.'))
                             ->color($differs ? 'warning' : 'success')
                             ->send();
                     }),

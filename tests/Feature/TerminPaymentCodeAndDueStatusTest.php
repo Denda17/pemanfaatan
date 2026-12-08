@@ -76,7 +76,7 @@ class TerminPaymentCodeAndDueStatusTest extends TestCase
             ->get(route('booking.status', $booking->kode_booking))
             ->assertOk()
             ->assertSee('880099112233')
-            ->assertSee('Lihat / Unduh Berkas Kode Bayar');
+            ->assertSee('Lihat / Unduh Surat Pemberitahuan Pembayaran');
 
         $this->actingAs($tenant, 'web')
             ->get(route('booking.payments.billing-code', $payment))
@@ -144,11 +144,11 @@ class TerminPaymentCodeAndDueStatusTest extends TestCase
         $response = $this->actingAs($tenant, 'web')->get(route('booking.status', $booking->kode_booking));
 
         $response->assertOk();
-        $response->assertSee('Minta Kode Pembayaran Termin ke-2 (Terlambat 5 Hari)');
+        $response->assertSee('Minta Kode Billing Termin ke-2 (Terlambat 5 Hari)');
         $response->assertSee('bg-rose-600 hover:bg-rose-700');
-        $response->assertSee('Minta Kode Pembayaran Termin ke-3 (Sisa 10 Hari)');
+        $response->assertSee('Minta Kode Billing Termin ke-3 (Sisa 10 Hari)');
         $response->assertSee('bg-amber-500 hover:bg-amber-600');
-        $response->assertSee('Minta Kode Pembayaran Termin ke-4');
+        $response->assertSee('Minta Kode Billing Termin ke-4');
         $response->assertSee('bg-blue-600 hover:bg-blue-700');
     }
 }

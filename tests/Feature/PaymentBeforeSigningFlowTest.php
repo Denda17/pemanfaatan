@@ -17,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -67,7 +68,7 @@ class PaymentBeforeSigningFlowTest extends TestCase
     }
 
     /**
-     * Permohonan yang sampai tahap Disetujui Gubernur: berkas pemohon lengkap, Kepgub dan PKS terverifikasi.
+     * Permohonan yang sampai tahap Disetujui Gubernur: berkas pemohon lengkap dan Kepgub terverifikasi (PKS belum ada).
      */
     private function approvedBooking(string $scheme): Booking
     {
@@ -88,7 +89,6 @@ class PaymentBeforeSigningFlowTest extends TestCase
         foreach (['REQ_SURAT_PERMOHONAN', 'REQ_SURAT_PERNYATAAN', 'REQ_KTP', 'REQ_NPWP'] as $kode) {
             $this->document($booking, $kode);
         }
-        $this->document($booking, 'REQ_PERJANJIAN_SEWA', 'verified', '045/PKS/2026', now()->toDateString());
         $this->document($booking, 'REQ_KEPUTUSAN_GUBERNUR', 'verified', '032/Kepgub/2026', now()->subDays(10)->toDateString());
 
         return $booking;
@@ -102,69 +102,164 @@ class PaymentBeforeSigningFlowTest extends TestCase
             ->call('save');
     }
 
-    public function test_sekaligus_applicant_can_pay_while_approved_and_then_the_contract_can_be_signed(): void
+    private function requestCode(Booking $booking, int $termin = 1): TestResponse
+    {
+        return $this->actingAs($this->applicant)
+            ->post(route('booking.request-termin-code', $booking->kode_booking), ['termin_ke' => $termin]);
+    }
+
+    private function uploadProof(Booking $booking, int $termin = 1): TestResponse
+    {
+        return $this->actingAs($this->applicant)->post(route('booking.upload-termin', $booking->kode_booking), [
+            'termin_ke' => $termin,
+            'bukti_file' => UploadedFile::fake()->create('bukti-setor.pdf', 100, 'application/pdf'),
+        ]);
+    }
+
+    private function issueCode(Booking $booking, int $termin = 1): BookingPayment
+    {
+        $payment = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', $termin)->firstOrFail();
+
+        Livewire::actingAs($this->admin())
+            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
+            ->callTableAction('terbitkan_kode_bayar', $payment, data: [
+                'kode_pembayaran' => 'BILL-0001',
+                'kode_bayar_file_path' => UploadedFile::fake()->create('surat-pemberitahuan.pdf', 50, 'application/pdf'),
+            ])
+            ->assertHasNoTableActionErrors();
+
+        return $payment->fresh();
+    }
+
+    private function settle(Booking $booking, BookingPayment $payment): void
+    {
+        Livewire::actingAs($this->admin())
+            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
+            ->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => $payment->nominal_kewajiban]);
+    }
+
+    private function addPks(Booking $booking): BookingDocument
+    {
+        return $this->document($booking, 'REQ_PERJANJIAN_SEWA', 'verified', '045/PKS/2026', now()->toDateString());
+    }
+
+    public function test_sekaligus_full_flow_goes_through_billing_code_proof_settlement_pks_and_signing(): void
     {
         $booking = $this->approvedBooking('sekaligus');
-        $reqId = $this->requirement('REQ_BUKTI_BAYAR')->id;
 
         $this->actingAs($this->applicant)
             ->get(route('booking.status', $booking->kode_booking))
             ->assertOk()
-            ->assertSee(route('booking.upload-dokumen', $booking->kode_booking), false)
-            ->assertSee('name="booking_requirement_id" value="'.$reqId.'"', false);
+            ->assertSee('Minta Kode Billing')
+            ->assertSee('Nominal yang harus disetor: Rp 120.000.000')
+            ->assertDontSee('Kirim Bukti Setor');
 
-        $this->sign($booking);
-        $this->assertSame('approved', $booking->fresh()->status, 'belum bayar');
+        $this->requestCode($booking)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $payment = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail();
+        $this->assertSame('kode_diminta', $payment->status_pembayaran);
+        $this->assertEquals(120000000, $payment->nominal_kewajiban);
+
+        $this->uploadProof($booking)->assertSessionHas('error');
+        $this->assertNull($payment->fresh()->file_path);
+
+        $payment = $this->issueCode($booking);
+        $this->assertSame('kode_terbit', $payment->status_pembayaran);
+        $this->assertNotNull($payment->kode_bayar_file_path);
 
         $this->actingAs($this->applicant)
-            ->post(route('booking.upload-dokumen', $booking->kode_booking), [
-                'booking_requirement_id' => $reqId,
-                'dokumen_file' => UploadedFile::fake()->create('bukti-setor.pdf', 100, 'application/pdf'),
-            ])
-            ->assertSessionHasNoErrors();
+            ->get(route('booking.status', $booking->kode_booking))
+            ->assertOk()
+            ->assertSee('BILL-0001')
+            ->assertSee('Lihat / Unduh Surat Pemberitahuan Pembayaran')
+            ->assertSee('Kirim Bukti Setor');
 
-        $proof = BookingDocument::where('booking_id', $booking->id)->where('booking_requirement_id', $reqId)->firstOrFail();
-        $this->assertSame('pending', $proof->status_verifikasi);
+        $this->uploadProof($booking)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $payment = $payment->fresh();
+        $this->assertSame('pending_verifikasi', $payment->status_pembayaran);
+        $this->assertFalse($booking->fresh()->isFirstPaymentSettled());
 
+        // PKS belum boleh dicatat sebelum lunas, jadi gerbang kedua belum bisa diuji dengan PKS; status tetap tertahan.
         $this->sign($booking);
-        $this->assertSame('approved', $booking->fresh()->status, 'bukti setor belum diverifikasi');
+        $this->assertSame('approved', $booking->fresh()->status);
 
-        $proof->update(['status_verifikasi' => 'verified']);
+        $this->settle($booking, $payment);
+        $this->assertTrue($booking->fresh()->isFirstPaymentSettled());
+        $this->assertEquals(120000000, $booking->fresh()->nominal_disetor_pertama);
+
+        $this->addPks($booking);
         $this->sign($booking);
         $this->assertSame('contract_signed', $booking->fresh()->status);
     }
 
-    public function test_bertahap_applicant_pays_termin_one_via_the_payment_proof_slot_and_admin_settlement_unlocks_signing(): void
+    public function test_bertahap_termin_one_goes_through_the_same_billing_code_flow(): void
     {
         $booking = $this->approvedBooking('bertahap');
-        $reqId = $this->requirement('REQ_BUKTI_BAYAR')->id;
 
-        // Termin 1 diunggah lewat slot Bukti Bayar (tampilan menautkan Termin 1 ke slot ini).
-        $this->actingAs($this->applicant)
-            ->get(route('booking.status', $booking->kode_booking))
-            ->assertOk()
-            ->assertSee(route('booking.upload-dokumen', $booking->kode_booking), false)
-            ->assertSee('name="booking_requirement_id" value="'.$reqId.'"', false);
+        $this->requestCode($booking)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->uploadProof($booking)->assertSessionHas('error');
 
-        $this->actingAs($this->applicant)
-            ->post(route('booking.upload-dokumen', $booking->kode_booking), [
-                'booking_requirement_id' => $reqId,
-                'dokumen_file' => UploadedFile::fake()->create('bukti-termin-1.pdf', 100, 'application/pdf'),
-            ])
-            ->assertSessionHasNoErrors();
+        $payment = $this->issueCode($booking);
+        $this->assertEquals(72000000, $payment->nominal_kewajiban);
 
-        $payment = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail();
-        $this->assertSame('pending_verifikasi', $payment->status_pembayaran);
-
+        $this->uploadProof($booking)->assertSessionHasNoErrors()->assertSessionHas('success');
         $this->sign($booking);
         $this->assertSame('approved', $booking->fresh()->status, 'termin 1 belum disahkan');
 
-        Livewire::actingAs($this->admin())
-            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
-            ->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => $payment->nominal_kewajiban]);
-
+        $this->settle($booking, $payment->fresh());
+        $this->addPks($booking);
         $this->sign($booking);
         $this->assertSame('contract_signed', $booking->fresh()->status);
+    }
+
+    public function test_termin_one_billing_code_cannot_be_requested_before_the_kepgub_is_approved(): void
+    {
+        foreach (['sekaligus', 'bertahap'] as $scheme) {
+            foreach (['pending', 'document_review', 'field_survey', 'governor_approval'] as $status) {
+                $booking = $this->approvedBooking($scheme);
+                $booking->update(['status' => $status]);
+
+                $this->requestCode($booking)->assertForbidden();
+                $this->assertSame(0, $booking->payments()->count(), "{$scheme}/{$status}");
+            }
+        }
+    }
+
+    public function test_sekaligus_allows_only_one_payment_slot(): void
+    {
+        $booking = $this->approvedBooking('sekaligus');
+
+        $this->requestCode($booking, 2)->assertSessionHasErrors('termin_ke');
+        $this->assertSame(0, $booking->payments()->count());
+    }
+
+    public function test_payment_proof_cannot_be_uploaded_before_the_billing_code_is_issued_for_both_schemes(): void
+    {
+        foreach (['sekaligus', 'bertahap'] as $scheme) {
+            $booking = $this->approvedBooking($scheme);
+
+            // Tanpa permintaan sama sekali.
+            $this->uploadProof($booking)->assertSessionHas('error');
+            $this->assertSame(0, $booking->payments()->count(), $scheme);
+
+            // Sudah meminta kode, tetapi belum diterbitkan admin.
+            $this->requestCode($booking)->assertSessionHasNoErrors();
+            $this->uploadProof($booking)->assertSessionHas('error');
+            $this->assertNull($booking->payments()->first()->file_path, $scheme);
+        }
+    }
+
+    public function test_the_first_billing_code_requires_the_payment_notice_letter(): void
+    {
+        $booking = $this->approvedBooking('sekaligus');
+        $this->requestCode($booking);
+        $payment = BookingPayment::where('booking_id', $booking->id)->firstOrFail();
+
+        Livewire::actingAs($this->admin())
+            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
+            ->callTableAction('terbitkan_kode_bayar', $payment, data: ['kode_pembayaran' => 'BILL-0001'])
+            ->assertHasTableActionErrors(['kode_bayar_file_path' => 'required']);
+
+        $this->assertSame('kode_diminta', $payment->fresh()->status_pembayaran);
     }
 
     public function test_newest_kepgub_wins_over_an_older_lapsed_one(): void

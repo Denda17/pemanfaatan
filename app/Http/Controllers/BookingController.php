@@ -20,6 +20,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class BookingController extends Controller
 {
+    private const FIRST_PAYMENT_UNSET_MESSAGE = 'Nominal pembayaran belum ditetapkan petugas. Kode billing dan bukti setor dapat diproses setelah petugas UPTD menetapkan nilai sewa dan menginformasikan nominal yang harus dibayar.';
+
     public function store(Request $request, string $slug)
     {
         $asset = Asset::where('slug', $slug)->firstOrFail();
@@ -340,21 +342,6 @@ class BookingController extends Controller
             return 'Dokumen "'.$requirement->nama_persyaratan.'" sudah diverifikasi petugas dan tidak dapat diunggah ulang. Hubungi petugas UPTD bila perlu perbaikan.';
         }
 
-        if ($requirement->kode === 'REQ_BUKTI_BAYAR') {
-            $termin1Paid = BookingPayment::where('booking_id', $booking->id)
-                ->where('termin_ke', 1)
-                ->where('status_pembayaran', 'lunas')
-                ->exists();
-
-            if ($termin1Paid) {
-                return 'Setoran Termin ke-1 sudah dinyatakan lunas dan tidak dapat diunggah ulang.';
-            }
-
-            if ($booking->expectedFirstPayment() === null) {
-                return 'Nominal pembayaran belum ditetapkan petugas. Bukti setor dapat diunggah setelah petugas UPTD menetapkan nilai sewa dan menginformasikan nominal yang harus dibayar.';
-            }
-        }
-
         return null;
     }
 
@@ -657,9 +644,6 @@ class BookingController extends Controller
         $path = $file->store('booking-documents', 'local');
         $previousPaths = [
             BookingDocument::where('booking_id', $booking->id)->where('booking_requirement_id', $requirement->id)->value('file_path'),
-            $requirement->kode === 'REQ_BUKTI_BAYAR' && $booking->skema_pembayaran === 'bertahap'
-                ? BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->value('file_path')
-                : null,
         ];
 
         $previousVerification = BookingDocument::where('booking_id', $booking->id)->where('booking_requirement_id', $requirement->id)->value('status_verifikasi');
@@ -697,25 +681,6 @@ class BookingController extends Controller
                 $booking->update(['proposal_bisnis_path' => $path]);
             }
 
-            if ($requirement->kode === 'REQ_BUKTI_BAYAR' && $booking->skema_pembayaran === 'bertahap') {
-                BookingPayment::updateOrCreate(
-                    [
-                        'booking_id' => $booking->id,
-                        'termin_ke' => 1,
-                    ],
-                    [
-                        'tahun_ke' => 'Tahun ke-1',
-                        'nominal_kewajiban' => $booking->installmentAmount(),
-                        'file_path' => $path,
-                        'file_name' => $file->getClientOriginalName(),
-                        'file_size' => $file->getSize(),
-                        'tanggal_bayar' => now(),
-                        'status_pembayaran' => 'pending_verifikasi',
-                        'catatan' => null,
-                    ]
-                );
-            }
-
             return null;
         });
 
@@ -727,14 +692,10 @@ class BookingController extends Controller
 
         $this->discardReplacedFiles($previousPaths);
 
-        // Bukti bayar termin sudah memberi tahu petugas lewat notifikasi pembayaran.
-        $paymentAlreadyNotified = $requirement->kode === 'REQ_BUKTI_BAYAR' && $booking->skema_pembayaran === 'bertahap';
-        if (! $paymentAlreadyNotified) {
-            if ($previousVerification === 'revision') {
-                $booking->notifyAdminsDocumentsSubmitted('mengunggah ulang berkas revisi "'.$requirement->nama_persyaratan.'"');
-            } elseif (! $wasComplete && $booking->fresh()->getCompletenessStats()['is_complete']) {
-                $booking->notifyAdminsDocumentsSubmitted('melengkapi seluruh berkas persyaratan');
-            }
+        if ($previousVerification === 'revision') {
+            $booking->notifyAdminsDocumentsSubmitted('mengunggah ulang berkas revisi "'.$requirement->nama_persyaratan.'"');
+        } elseif (! $wasComplete && $booking->fresh()->getCompletenessStats()['is_complete']) {
+            $booking->notifyAdminsDocumentsSubmitted('melengkapi seluruh berkas persyaratan');
         }
 
         return back()->with('success', 'Dokumen "'.$requirement->nama_persyaratan.'" berhasil diunggah dan sedang menunggu verifikasi Tim UPTD BPKAD Jabar.');
@@ -745,20 +706,29 @@ class BookingController extends Controller
         $booking = Booking::where('kode_booking', $kode)->firstOrFail();
         $user = Auth::user();
 
-        abort_unless($user?->can('requestTerminCode', $booking), 403, 'Anda tidak memiliki hak akses untuk mengajukan kode pembayaran pada permohonan ini.');
+        abort_unless($user?->can('requestTerminCode', $booking), 403, 'Kode billing hanya dapat diminta oleh pemohon yang bersangkutan setelah Keputusan Gubernur disahkan (status Disetujui Gubernur).');
 
-        if ($booking->skema_pembayaran !== 'bertahap') {
-            return back()->with('error', 'Permintaan kode pembayaran termin hanya berlaku untuk skema pembayaran bertahap.');
-        }
+        $maxTermin = $booking->skema_pembayaran === 'bertahap' ? max(1, (int) $booking->durasi_sewa_tahun) : 1;
 
         $validated = $request->validate([
-            'termin_ke' => 'required|integer|min:2|max:'.max(2, (int) $booking->durasi_sewa_tahun),
+            'termin_ke' => 'required|integer|min:1|max:'.$maxTermin,
         ], [
             'termin_ke.required' => 'Nomor termin sewa wajib ditentukan.',
-            'termin_ke.min' => 'Permintaan kode pembayaran hanya untuk termin ke-2 dan seterusnya.',
+            'termin_ke.min' => 'Nomor termin sewa minimal 1.',
+            'termin_ke.max' => $booking->skema_pembayaran === 'bertahap'
+                ? "Nomor termin sewa maksimal {$maxTermin} sesuai lama sewa."
+                : 'Skema pembayaran sekaligus hanya memiliki satu setoran (pelunasan uang sewa).',
         ]);
 
         $terminKe = (int) $validated['termin_ke'];
+
+        if ($terminKe === 1 && $booking->status !== 'approved') {
+            return back()->with('error', 'Kode billing setoran pertama hanya dapat diminta setelah Keputusan Gubernur disahkan dan sebelum PKS ditandatangani.');
+        }
+
+        if ($terminKe === 1 && $booking->expectedFirstPayment() === null) {
+            return back()->with('error', self::FIRST_PAYMENT_UNSET_MESSAGE);
+        }
 
         $earlyResponse = DB::transaction(function () use ($booking, $terminKe) {
             // Kunci baris booking agar klik ganda tidak membuat/menimpa permintaan secara bersamaan.
@@ -781,11 +751,11 @@ class BookingController extends Controller
                     'booking_id' => $booking->id,
                     'termin_ke' => $terminKe,
                 ],
-                [
+                array_merge($terminKe === 1 ? ['nominal_kewajiban' => $booking->expectedFirstPayment()] : [], [
                     'tahun_ke' => 'Tahun ke-'.$terminKe,
                     'status_pembayaran' => 'kode_diminta',
                     'kode_diminta_at' => now(),
-                ]
+                ])
             );
 
             return null;
@@ -827,67 +797,35 @@ class BookingController extends Controller
             return back()->with('error', "Setoran Termin ke-{$terminKe} sudah diverifikasi lunas dan tidak dapat diunggah ulang.");
         }
 
-        if ($terminKe === 1 && ($reqBuktiLocked = BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->first())
-            && ($lockedMessage = $this->verifiedDocumentLockMessage($booking, $reqBuktiLocked))) {
-            return back()->with('error', $lockedMessage);
+        if ($terminKe === 1 && $booking->status !== 'approved') {
+            return back()->with('error', 'Bukti setor pertama hanya dapat diunggah setelah Keputusan Gubernur disahkan dan sebelum PKS ditandatangani.');
         }
 
-        if ($terminKe >= 2 && (! $existingPayment || (! $existingPayment->hasIssuedPaymentCode() && ! in_array($existingPayment->status_pembayaran, ['kode_terbit', 'pending_verifikasi', 'ditolak'], true)))) {
-            return back()->with('error', "Silakan klik \"Minta Kode Pembayaran\" untuk Termin ke-{$terminKe} dan tunggu Admin UPTD mengunggah kode bayar terlebih dahulu.");
+        if ($terminKe === 1 && $booking->expectedFirstPayment() === null) {
+            return back()->with('error', self::FIRST_PAYMENT_UNSET_MESSAGE);
+        }
+
+        if (! $existingPayment || ! $existingPayment->hasIssuedPaymentCode()) {
+            return back()->with('error', "Silakan klik \"Minta Kode Billing\" untuk Termin ke-{$terminKe} dan tunggu Admin UPTD menerbitkan kode billing dan surat pemberitahuan pembayaran terlebih dahulu.");
         }
 
         $file = $request->file('bukti_file');
         // Simpan bukti bayar ke private disk
         $path = $file->store('booking-termin-payments', 'local');
-        $previousPaths = [
-            $existingPayment?->file_path,
-            $terminKe === 1
-                ? BookingDocument::where('booking_id', $booking->id)
-                    ->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_BUKTI_BAYAR'))
-                    ->value('file_path')
-                : null,
-        ];
+        $previousPaths = [$existingPayment->file_path];
 
-        BookingPayment::updateOrCreate(
-            [
-                'booking_id' => $booking->id,
-                'termin_ke' => $terminKe,
-            ],
-            array_merge($terminKe === 1 ? ['nominal_kewajiban' => $booking->installmentAmount()] : [], [
-                'tahun_ke' => 'Tahun ke-'.$terminKe,
-                'nominal_disetor' => $validated['nominal_disetor'] ?? null,
-                'nomor_sts' => $validated['nomor_sts'] ?? null,
-                'tanggal_bayar' => $validated['tanggal_bayar'] ?? now(),
-                'file_path' => $path,
-                'file_name' => $file->getClientOriginalName(),
-                'file_size' => $file->getSize(),
-                'status_pembayaran' => 'pending_verifikasi',
-                'catatan' => null,
-            ])
-        );
-
-        // Jika termin_ke === 1, sinkronkan juga dengan REQ_BUKTI_BAYAR
-        if ((int) $validated['termin_ke'] === 1) {
-            $reqBukti = BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->first();
-            if ($reqBukti) {
-                BookingDocument::updateOrCreate(
-                    [
-                        'booking_id' => $booking->id,
-                        'booking_requirement_id' => $reqBukti->id,
-                    ],
-                    [
-                        'nomor_dokumen' => $validated['nomor_sts'] ?? ($reqBukti->kode.'/'.$booking->kode_booking),
-                        'tanggal_dokumen' => $validated['tanggal_bayar'] ?? now(),
-                        'file_path' => $path,
-                        'file_name' => $file->getClientOriginalName(),
-                        'file_size' => $file->getSize(),
-                        'file_type' => $file->getClientMimeType(),
-                        'status_verifikasi' => 'pending',
-                        'catatan' => null,
-                    ]
-                );
-            }
-        }
+        $existingPayment->update([
+            'nominal_kewajiban' => $existingPayment->nominal_kewajiban ?? ($terminKe === 1 ? $booking->expectedFirstPayment() : null),
+            'tahun_ke' => 'Tahun ke-'.$terminKe,
+            'nominal_disetor' => $validated['nominal_disetor'] ?? null,
+            'nomor_sts' => $validated['nomor_sts'] ?? null,
+            'tanggal_bayar' => $validated['tanggal_bayar'] ?? now(),
+            'file_path' => $path,
+            'file_name' => $file->getClientOriginalName(),
+            'file_size' => $file->getSize(),
+            'status_pembayaran' => 'pending_verifikasi',
+            'catatan' => null,
+        ]);
 
         $this->discardReplacedFiles($previousPaths);
 

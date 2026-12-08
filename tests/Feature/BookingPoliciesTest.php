@@ -11,11 +11,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 class BookingPoliciesTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $applicant;
 
@@ -60,6 +62,10 @@ class BookingPoliciesTest extends TestCase
 
     private function document(string $kode): BookingDocument
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($this->booking);
+        }
+
         return BookingDocument::create([
             'booking_id' => $this->booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -82,6 +88,10 @@ class BookingPoliciesTest extends TestCase
 
     public function test_applicant_actions_belong_to_the_owner_only_even_for_admins(): void
     {
+        // Kode billing baru dapat diminta setelah Keputusan Gubernur disahkan.
+        $this->assertFalse($this->applicant->can('requestTerminCode', $this->booking));
+        $this->booking->update(['status' => 'approved']);
+
         foreach (['uploadDocuments', 'requestTerminCode', 'uploadTermin'] as $ability) {
             $this->assertTrue($this->applicant->can($ability, $this->booking), $ability);
             $this->assertFalse($this->admin()->can($ability, $this->booking), $ability);

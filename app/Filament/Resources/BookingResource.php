@@ -359,9 +359,7 @@ class BookingResource extends Resource
                                                 }
 
                                                 $text = 'Harus disetor Rp '.number_format($expected, 0, ',', '.');
-                                                $deposited = $record->skema_pembayaran === 'bertahap'
-                                                    ? $record->payments()->where('termin_ke', 1)->where('status_pembayaran', 'lunas')->value('nominal_disetor')
-                                                    : $record->nominal_disetor_pertama;
+                                                $deposited = $record->payments()->where('termin_ke', 1)->where('status_pembayaran', 'lunas')->value('nominal_disetor');
 
                                                 if ($deposited === null) {
                                                     return $text.'; belum ada setoran yang disahkan.';

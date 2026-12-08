@@ -878,7 +878,7 @@ class Booking extends Model
             ],
             5 => [
                 'title' => 'Pembayaran Uang Sewa',
-                'desc' => 'Penyetoran uang sewa ke Kas Umum Daerah dan penyerahan bukti setor, sebelum penandatanganan PKS',
+                'desc' => 'Minta kode billing terlebih dahulu, lalu setor ke Kas Umum Daerah dan unggah bukti setor, sebelum penandatanganan PKS',
                 'note' => $deadlineText ? 'Lunasi dan tandatangani PKS sebelum '.$deadlineText : null,
             ],
             6 => [
@@ -1044,35 +1044,25 @@ class Booking extends Model
     }
 
     /**
-     * Samakan nominal Termin 1 yang belum lunas dengan nilai sewa terbaru. Termin berikutnya tidak disentuh
-     * karena nominalnya ditetapkan petugas saat kode bayar diterbitkan.
+     * Samakan nominal Termin 1 yang belum lunas dengan nilai sewa terbaru (sekaligus: pelunasan penuh,
+     * bertahap: satu termin tahunan). Termin berikutnya tidak disentuh karena nominalnya ditetapkan petugas
+     * saat surat pemberitahuan pembayaran diterbitkan.
      */
     public function syncFirstTerminAmount(): void
     {
-        if ($this->skema_pembayaran !== 'bertahap') {
-            return;
-        }
-
         $this->payments()
             ->where('termin_ke', 1)
             ->where('status_pembayaran', '!=', 'lunas')
-            ->update(['nominal_kewajiban' => $this->installmentAmount()]);
+            ->update(['nominal_kewajiban' => $this->expectedFirstPayment()]);
     }
 
     /**
-     * Pembayaran pertama sudah dinyatakan lunas: setoran Termin 1 untuk skema bertahap,
-     * atau bukti setor terverifikasi untuk skema sekaligus.
+     * Pembayaran pertama sudah dinyatakan lunas: setoran Termin 1 disahkan petugas. Pada skema sekaligus
+     * Termin 1 adalah pelunasan penuh; pada skema bertahap itu setoran tahun pertama.
      */
     public function isFirstPaymentSettled(): bool
     {
-        if ($this->skema_pembayaran === 'bertahap') {
-            return $this->payments()->where('termin_ke', 1)->where('status_pembayaran', 'lunas')->exists();
-        }
-
-        return $this->documents()
-            ->where('status_verifikasi', 'verified')
-            ->whereHas('requirement', fn (Builder $q) => $q->where('kode', 'REQ_BUKTI_BAYAR'))
-            ->exists();
+        return $this->payments()->where('termin_ke', 1)->where('status_pembayaran', 'lunas')->exists();
     }
 
     /**

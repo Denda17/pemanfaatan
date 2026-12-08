@@ -174,7 +174,7 @@ class BookingConcurrencySafetyTest extends TestCase
         Notification::fake();
         $asset = $this->makeAsset();
         $user = User::factory()->create(['role' => 'peminat']);
-        $booking = Booking::create($this->bookingAttributes($asset, $user, ['durasi_sewa_tahun' => 3]));
+        $booking = Booking::create($this->bookingAttributes($asset, $user, ['durasi_sewa_tahun' => 3, 'skema_pembayaran' => 'bertahap', 'status' => 'contract_signed']));
 
         $this->actingAs($user)->post(route('booking.request-termin-code', $booking->kode_booking), ['termin_ke' => 2]);
         $this->actingAs($user)->post(route('booking.request-termin-code', $booking->kode_booking), ['termin_ke' => 2]);

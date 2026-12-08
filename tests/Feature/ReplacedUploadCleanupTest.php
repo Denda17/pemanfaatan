@@ -87,38 +87,43 @@ class ReplacedUploadCleanupTest extends TestCase
         $this->assertSame(1, BookingDocument::where('booking_id', $booking->id)->count());
     }
 
-    public function test_replacing_the_shared_payment_proof_removes_the_old_file_once_nothing_references_it(): void
+    /**
+     * Permohonan Disetujui Gubernur dengan kode billing termin 1 yang sudah diterbitkan admin.
+     */
+    private function bookingWithIssuedCode(string $scheme): Booking
     {
-        $booking = $this->booking('bertahap');
+        $booking = $this->booking($scheme);
+        $booking->update(['status' => 'approved']);
+        BookingPayment::create([
+            'booking_id' => $booking->id,
+            'termin_ke' => 1,
+            'tahun_ke' => 'Tahun ke-1',
+            'kode_pembayaran' => 'BILL-0001',
+            'status_pembayaran' => 'kode_terbit',
+        ]);
 
-        $this->uploadDocument($booking, 'REQ_BUKTI_BAYAR', 'bukti-lama.pdf');
-        $oldPath = BookingDocument::where('booking_id', $booking->id)->firstOrFail()->file_path;
-        $this->assertSame($oldPath, BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail()->file_path);
-
-        $this->uploadDocument($booking, 'REQ_BUKTI_BAYAR', 'bukti-baru.pdf');
-
-        $newPath = BookingDocument::where('booking_id', $booking->id)->firstOrFail()->file_path;
-        Storage::disk('local')->assertMissing($oldPath);
-        Storage::disk('local')->assertExists($newPath);
-        $this->assertSame($newPath, BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail()->file_path);
+        return $booking;
     }
 
-    public function test_replacing_the_first_term_payment_removes_the_old_proof(): void
+    public function test_replacing_the_first_payment_proof_removes_the_old_file_for_both_schemes(): void
     {
-        $booking = $this->booking('bertahap');
-        $this->uploadDocument($booking, 'REQ_BUKTI_BAYAR', 'bukti-lama.pdf');
-        $oldPath = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail()->file_path;
+        foreach (['sekaligus', 'bertahap'] as $scheme) {
+            $booking = $this->bookingWithIssuedCode($scheme);
 
-        $this->actingAs($this->applicant)
-            ->post(route('booking.upload-termin', $booking->kode_booking), [
-                'termin_ke' => 1,
-                'bukti_file' => $this->pdf('setor-baru.pdf'),
-            ])->assertSessionHasNoErrors();
+            foreach (['setor-lama.pdf', 'setor-baru.pdf'] as $name) {
+                $this->actingAs($this->applicant)
+                    ->post(route('booking.upload-termin', $booking->kode_booking), [
+                        'termin_ke' => 1,
+                        'bukti_file' => $this->pdf($name),
+                    ])->assertSessionHasNoErrors();
 
-        $newPath = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail()->file_path;
-        $this->assertNotSame($oldPath, $newPath);
-        Storage::disk('local')->assertMissing($oldPath);
-        Storage::disk('local')->assertExists($newPath);
+                $paths[$name] = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail()->file_path;
+            }
+
+            $this->assertNotSame($paths['setor-lama.pdf'], $paths['setor-baru.pdf']);
+            Storage::disk('local')->assertMissing($paths['setor-lama.pdf']);
+            Storage::disk('local')->assertExists($paths['setor-baru.pdf']);
+        }
     }
 
     public function test_a_file_still_referenced_by_another_record_is_kept(): void

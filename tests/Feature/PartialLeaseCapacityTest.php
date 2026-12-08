@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 /**
@@ -24,6 +25,7 @@ use Tests\TestCase;
 class PartialLeaseCapacityTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     protected function setUp(): void
     {
@@ -91,6 +93,10 @@ class PartialLeaseCapacityTest extends TestCase
 
     private function adminDocument(Booking $booking, string $kode, ?string $number = null, ?string $date = null): void
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($booking);
+        }
+
         BookingDocument::create([
             'booking_id' => $booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -110,7 +116,7 @@ class PartialLeaseCapacityTest extends TestCase
     {
         $this->adminDocument($booking, 'REQ_KEPUTUSAN_GUBERNUR', 'KG/'.$booking->id, now()->subDays(5)->toDateString());
         $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA', 'PKS/'.$booking->id, $pksDate ?? now()->toDateString());
-        $this->adminDocument($booking, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($booking);
         $booking->update(['status' => 'contract_signed']);
     }
 
@@ -227,7 +233,7 @@ class PartialLeaseCapacityTest extends TestCase
         $second = $this->booking($asset, 600, 'approved');
         $this->adminDocument($second, 'REQ_KEPUTUSAN_GUBERNUR', 'KG/'.$second->id, now()->subDays(5)->toDateString());
         $this->adminDocument($second, 'REQ_PERJANJIAN_SEWA', 'PKS/'.$second->id, now()->toDateString());
-        $this->adminDocument($second, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($second);
 
         $this->assertStringContainsString('melebihi sisa luas', (string) $second->fresh()->transitionBlockReason('contract_signed'));
 
@@ -263,7 +269,7 @@ class PartialLeaseCapacityTest extends TestCase
         $pending = $this->booking($asset2, 300, 'approved');
         $this->adminDocument($pending, 'REQ_KEPUTUSAN_GUBERNUR', 'KG/'.$pending->id, now()->subDays(5)->toDateString());
         $this->adminDocument($pending, 'REQ_PERJANJIAN_SEWA', 'PKS/'.$pending->id, now()->toDateString());
-        $this->adminDocument($pending, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($pending);
 
         Livewire::actingAs($admin)->test(EditBooking::class, ['record' => $pending->id])
             ->fillForm(['luas_diminta' => 700, 'status' => 'contract_signed'])

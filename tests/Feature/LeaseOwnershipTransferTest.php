@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 /**
@@ -20,6 +21,7 @@ use Tests\TestCase;
 class LeaseOwnershipTransferTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $admin;
 
@@ -52,6 +54,8 @@ class LeaseOwnershipTransferTest extends TestCase
             'status' => 'contract_signed',
             'tanggal_booking' => now()->subDays(30),
         ]);
+
+        $this->settleFirstPayment($this->booking);
 
         BookingDocument::create([
             'booking_id' => $this->booking->id,

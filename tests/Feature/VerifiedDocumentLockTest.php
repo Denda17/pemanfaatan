@@ -112,30 +112,23 @@ class VerifiedDocumentLockTest extends TestCase
         ]);
     }
 
-    public function test_paid_termin_one_blocks_payment_proof_upload_via_document_route(): void
+    public function test_paid_termin_one_blocks_a_new_payment_proof_upload(): void
     {
         BookingPayment::create([
             'booking_id' => $this->booking->id,
             'termin_ke' => 1,
             'tahun_ke' => 'Tahun ke-1',
+            'file_path' => 'booking-termin-payments/lama.pdf',
             'status_pembayaran' => 'lunas',
         ]);
-
-        $this->upload('REQ_BUKTI_BAYAR')->assertSessionHas('error');
-
-        $this->assertSame('lunas', BookingPayment::where('booking_id', $this->booking->id)->where('termin_ke', 1)->value('status_pembayaran'));
-    }
-
-    public function test_verified_payment_proof_document_blocks_termin_one_upload_route(): void
-    {
-        $doc = $this->document('REQ_BUKTI_BAYAR', 'verified');
 
         $this->actingAs($this->applicant)->post(route('booking.upload-termin', $this->booking->kode_booking), [
             'termin_ke' => 1,
             'bukti_file' => UploadedFile::fake()->create('bukti.pdf', 50, 'application/pdf'),
         ])->assertSessionHas('error');
 
-        $this->assertSame('verified', $doc->fresh()->status_verifikasi);
-        $this->assertSame('booking-documents/lama.pdf', $doc->fresh()->file_path);
+        $payment = BookingPayment::where('booking_id', $this->booking->id)->where('termin_ke', 1)->firstOrFail();
+        $this->assertSame('lunas', $payment->status_pembayaran);
+        $this->assertSame('booking-termin-payments/lama.pdf', $payment->file_path);
     }
 }

@@ -17,7 +17,9 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 /**
@@ -27,6 +29,7 @@ use Tests\TestCase;
 class FullRentalFlowTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $admin;
 
@@ -108,6 +111,10 @@ class FullRentalFlowTest extends TestCase
 
     private function adminDocument(Booking $booking, string $kode, ?string $number = null, ?string $date = null): BookingDocument
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($booking);
+        }
+
         return BookingDocument::create([
             'booking_id' => $booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -144,12 +151,25 @@ class FullRentalFlowTest extends TestCase
         $this->processToApproved($booking);
 
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'PKS dan pembayaran belum ada');
+
+        // PKS ditolak model selama setoran pertama belum lunas.
+        try {
+            BookingDocument::create([
+                'booking_id' => $booking->id,
+                'booking_requirement_id' => BookingRequirement::where('kode', 'REQ_PERJANJIAN_SEWA')->firstOrFail()->id,
+                'file_path' => 'booking-documents/x.pdf',
+                'status_verifikasi' => 'pending',
+            ]);
+            $this->fail('PKS seharusnya ditolak sebelum setoran pertama lunas.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('lunas', $e->getMessage());
+        }
+
+        $this->settleFirstPayment($booking);
         $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA');
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'PKS belum bernomor dan bertanggal');
         $booking->documents()->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))
             ->update(['nomor_dokumen' => '045/PKS/2026', 'tanggal_dokumen' => now()->toDateString()]);
-        $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'pembayaran belum ada');
-        $this->adminDocument($booking, 'REQ_BUKTI_BAYAR');
 
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'nilai sewa PKS belum diisi');
         $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed', ['nilai_sewa_tahunan' => 60000000]));
@@ -244,36 +264,43 @@ class FullRentalFlowTest extends TestCase
         $this->uploadApplicantFiles($booking);
         $this->processToApproved($booking);
 
-        $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA', '045/PKS/2026', now()->toDateString());
-        $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'termin 1 belum dibayar');
+        $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'PKS dan termin 1 belum ada');
 
-        // Penyewa belum boleh mengunggah bukti setor selama petugas belum menetapkan nilai sewa.
-        $reqBukti = BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->firstOrFail();
-        $this->actingAs($user)->post(route('booking.upload-dokumen', $booking->kode_booking), [
-            'booking_requirement_id' => $reqBukti->id,
-            'dokumen_file' => UploadedFile::fake()->create('terlalu-dini.pdf', 100, 'application/pdf'),
-        ])->assertSessionHas('error');
+        // Kode billing belum bisa diminta selama petugas belum menetapkan nilai sewa.
+        $this->actingAs($user)->post(route('booking.request-termin-code', $booking->kode_booking), ['termin_ke' => 1])
+            ->assertSessionHas('error');
         $this->assertSame(0, BookingPayment::where('booking_id', $booking->id)->count());
 
-        // Petugas menetapkan nilai sewa: 60 jt/tahun × 2 tahun bertahap × faktor 120% = 72 jt untuk Termin 1.
+        // Petugas menetapkan nilai sewa: 60 jt/tahun x 2 tahun bertahap x faktor 120% = 72 jt untuk Termin 1.
         $this->assertSame('approved', $this->changeStatus($booking, 'approved', ['nilai_sewa_tahunan' => 60000000]));
         $this->actingAs($user)->get(route('booking.status', $booking->kode_booking))
-            ->assertOk()->assertSee('Nominal yang harus disetor: Rp 72.000.000');
+            ->assertOk()->assertSee('Nominal yang harus disetor: Rp 72.000.000')->assertSee('Minta Kode Billing');
 
-        $this->actingAs($user)->post(route('booking.upload-dokumen', $booking->kode_booking), [
-            'booking_requirement_id' => BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->firstOrFail()->id,
-            'dokumen_file' => UploadedFile::fake()->create('bukti-termin-1.pdf', 100, 'application/pdf'),
+        $this->actingAs($user)->post(route('booking.request-termin-code', $booking->kode_booking), ['termin_ke' => 1])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $payment = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail();
+
+        $manager = fn () => Livewire::actingAs($this->admin)
+            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class]);
+
+        $manager()->callTableAction('terbitkan_kode_bayar', $payment, data: [
+            'kode_pembayaran' => 'BILL-0001',
+            'kode_bayar_file_path' => UploadedFile::fake()->create('surat-pemberitahuan.pdf', 50, 'application/pdf'),
+        ])->assertHasNoTableActionErrors();
+
+        $this->actingAs($user)->post(route('booking.upload-termin', $booking->kode_booking), [
+            'termin_ke' => 1,
+            'bukti_file' => UploadedFile::fake()->create('bukti-termin-1.pdf', 100, 'application/pdf'),
         ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $payment = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail();
+        $payment->refresh();
         $this->assertSame('pending_verifikasi', $payment->status_pembayaran);
         $this->assertEquals(72000000, $payment->nominal_kewajiban);
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'termin 1 belum disahkan');
 
-        Livewire::actingAs($this->admin)
-            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
-            ->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 72000000]);
+        $manager()->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 72000000]);
 
+        $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA', '045/PKS/2026', now()->toDateString());
         $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed'));
         $this->assertSame('tersewa', $asset->fresh()->status_ketersediaan);
     }

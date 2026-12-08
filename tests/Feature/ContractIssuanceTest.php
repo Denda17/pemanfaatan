@@ -19,11 +19,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 class ContractIssuanceTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $applicant;
 
@@ -44,6 +46,10 @@ class ContractIssuanceTest extends TestCase
 
     private function document(Booking $booking, string $kode, ?string $number = null, ?string $date = null): BookingDocument
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($booking);
+        }
+
         return BookingDocument::create([
             'booking_id' => $booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -81,7 +87,7 @@ class ContractIssuanceTest extends TestCase
 
         $this->document($booking, 'REQ_KEPUTUSAN_GUBERNUR', '032/Kepgub/2026', now()->subDays(10)->toDateString());
         $this->document($booking, 'REQ_PERJANJIAN_SEWA', $pksNumber, $pksDate);
-        $this->document($booking, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($booking);
 
         return $booking;
     }

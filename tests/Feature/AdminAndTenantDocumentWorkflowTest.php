@@ -65,11 +65,6 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
                 'diunggah_oleh' => 'admin',
                 'kategori' => 'administrasi',
             ],
-            'REQ_BUKTI_BAYAR' => [
-                'nama' => 'Bukti Bayar (oleh mitra)',
-                'diunggah_oleh' => 'mitra',
-                'kategori' => 'administrasi',
-            ],
             'REQ_PERJANJIAN_SEWA' => [
                 'nama' => 'Perjanjian Sewa',
                 'diunggah_oleh' => 'admin',
@@ -86,59 +81,10 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
         }
     }
 
-    public function test_mitra_can_upload_bukti_bayar_via_booking_status(): void
+    public function test_payment_proof_is_no_longer_a_document_requirement(): void
     {
-        $user = User::factory()->create([
-            'role' => 'peminat',
-            'email' => 'mitra.sewa.'.uniqid().'@example.com',
-            'phone' => '081234567890',
-        ]);
-
-        $asset = $this->createAsset('AST-DOC-002');
-
-        $booking = Booking::create([
-            'kode_booking' => 'BK-TEST-BB-'.uniqid(),
-            'asset_id' => $asset->id,
-            'user_id' => $user->id,
-            'nama_pemohon' => 'Mitra Mandiri Sejahtera',
-            'nomor_whatsapp' => '081234567890',
-            'email' => $user->email,
-            'tipe_pemohon' => 'badan_usaha',
-            'nama_instansi' => 'PT Mitra Mandiri',
-            'durasi_sewa_tahun' => 3,
-            'skema_pembayaran' => 'bertahap',
-            'nilai_sewa_tahunan' => 60000000,
-            'status' => 'pending',
-            'tanggal_booking' => now(),
-        ]);
-
-        $reqBukti = BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->firstOrFail();
-        $file = UploadedFile::fake()->create('sts_kasda_termin_1.pdf', 300, 'application/pdf');
-
-        $response = $this->actingAs($user, 'web')
-            ->post('/status-booking/'.$booking->kode_booking.'/upload-dokumen', [
-                'booking_requirement_id' => $reqBukti->id,
-                'dokumen_file' => $file,
-            ]);
-
-        $response->assertStatus(302);
-        $response->assertSessionHas('success');
-
-        // Pastikan dokumen tercatat di tabel booking_documents
-        $this->assertDatabaseHas('booking_documents', [
-            'booking_id' => $booking->id,
-            'booking_requirement_id' => $reqBukti->id,
-            'file_name' => 'sts_kasda_termin_1.pdf',
-            'status_verifikasi' => 'pending',
-        ]);
-
-        // Karena skema bertahap, pastikan tersinkron ke termin 1
-        $this->assertDatabaseHas('booking_payments', [
-            'booking_id' => $booking->id,
-            'termin_ke' => 1,
-            'file_name' => 'sts_kasda_termin_1.pdf',
-            'status_pembayaran' => 'pending_verifikasi',
-        ]);
+        // Bukti setor kini hanya lewat setoran termin (BookingPayment), bukan berkas persyaratan.
+        $this->assertNull(BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->first());
     }
 
     public function test_mitra_cannot_upload_admin_dossier_documents(): void
@@ -255,12 +201,12 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
         $response->assertSee('Surat Permohonan Fasilitasi Kepgub');
         $response->assertSee('Keputusan Gubernur');
         $response->assertSee('Surat Pemberitahuan Pembayaran');
-        $response->assertSee('Bukti Bayar (oleh mitra)');
+        $response->assertDontSee('Bukti Bayar (oleh mitra)');
         $response->assertSee('Perjanjian Sewa');
 
         // Badge peran
         $response->assertSee('1. Diinput Admin UPTD');
-        $response->assertSee('6. Khusus Diinput Mitra Penyewa');
+        $response->assertDontSee('Khusus Diinput Mitra Penyewa');
 
         // Dokumen internal tidak menampilkan link download / nama file untuk pemohon
         $response->assertDontSee('Laporan_Penilaian_Wajar_2026.pdf');

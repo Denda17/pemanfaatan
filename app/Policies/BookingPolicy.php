@@ -72,9 +72,13 @@ class BookingPolicy
         return $booking->isApplicant($user);
     }
 
+    /**
+     * Kode billing hanya dapat diminta pemohon setelah Keputusan Gubernur disahkan (status approved) dan
+     * sewa berjalan; sebelum itu belum ada kewajiban setor.
+     */
     public function requestTerminCode(User $user, Booking $booking): bool
     {
-        return $booking->isApplicant($user);
+        return $booking->isApplicant($user) && in_array($booking->status, ['approved', 'contract_signed'], true);
     }
 
     public function uploadTermin(User $user, Booking $booking): bool

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 /**
@@ -28,6 +29,7 @@ use Tests\TestCase;
 class BeautyContestFullFlowTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $admin;
 
@@ -107,6 +109,10 @@ class BeautyContestFullFlowTest extends TestCase
 
     private function adminDocument(Booking $booking, string $kode, ?string $number = null, ?string $date = null): void
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($booking);
+        }
+
         BookingDocument::create([
             'booking_id' => $booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -176,7 +182,7 @@ class BeautyContestFullFlowTest extends TestCase
         $this->adminDocument($winner, 'REQ_KEPUTUSAN_GUBERNUR', '032/Kepgub/2026', now()->subDays(5)->toDateString());
         $this->assertSame('approved', $this->changeStatus($winner, 'approved'));
         $this->adminDocument($winner, 'REQ_PERJANJIAN_SEWA', '045/PKS/2026', now()->toDateString());
-        $this->adminDocument($winner, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($winner);
         $this->assertSame('approved', $this->changeStatus($winner, 'contract_signed'), 'nilai sewa PKS belum diisi');
         $this->assertSame('contract_signed', $this->changeStatus($winner, 'contract_signed', ['nilai_sewa_tahunan' => 60000000]));
 

@@ -631,8 +631,7 @@
                             'REQ_NPWP', 
                             'REQ_NIB', 
                             'REQ_AKTA_PENDIRIAN', 
-                            'REQ_PROPOSAL', 
-                            'REQ_BUKTI_BAYAR'
+                            'REQ_PROPOSAL'
                         ]);
                         $displayNumberMap = [
                             'REQ_SURAT_PERMOHONAN' => '1',
@@ -646,13 +645,11 @@
                             'REQ_SURVEY_LAPANGAN' => '5',
                             'REQ_PENILAIAN_TARIF' => '6',
                             'REQ_DRAFT_PKS' => '8',
-                            'REQ_BUKTI_BAYAR' => '9',
                             'REQ_LAPORAN_PENILAIAN' => '1',
                             'REQ_BA_NEGOSIASI' => '2',
                             'REQ_FASILITASI_KEPGUB' => '3',
                             'REQ_KEPUTUSAN_GUBERNUR' => '4',
                             'REQ_PEMBERITAHUAN_PEMBAYARAN' => '5',
-                            'REQ_BUKTI_BAYAR' => '6',
                             'REQ_PERJANJIAN_SEWA' => '7',
                             'REQ_ADDENDUM_PKS' => '7+',
                         ];
@@ -781,14 +778,7 @@
                                     <div>
                                         <h4 class="text-xs sm:text-sm font-extrabold text-gray-900 leading-snug flex items-center gap-1.5 flex-wrap">
                                             <span>
-                                                @if($req->kode === 'REQ_BUKTI_BAYAR')
-                                                    {{ $req->nama_persyaratan }}
-                                                    <span class="text-xs font-semibold text-gray-500">
-                                                        - {{ $booking->skema_pembayaran === 'bertahap' ? 'Bukti Setor PAD (Termin Ke-1 - Tahun Pertama)' : 'Bukti Setor PAD (Pelunasan 100% Sewa)' }}
-                                                    </span>
-                                                @else
-                                                    {{ $req->nama_persyaratan }}
-                                                @endif
+                                                {{ $req->nama_persyaratan }}
                                             </span>
 
                                             @if($req->kode === 'REQ_SURAT_PERMOHONAN' || $req->kode === 'REQ_SURAT_PERNYATAAN' || $req->kode === 'REQ_KTP' || $req->kode === 'REQ_NPWP')
@@ -827,8 +817,6 @@
                                                 <span class="text-[10px] text-blue-700 font-extrabold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">4. Diinput Admin UPTD (Dapat Diunduh)</span>
                                             @elseif($req->kode === 'REQ_PEMBERITAHUAN_PEMBAYARAN')
                                                 <span class="text-[10px] text-amber-800 font-extrabold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">5. Diinput Admin UPTD (Dapat Diunduh)</span>
-                                            @elseif($req->kode === 'REQ_BUKTI_BAYAR')
-                                                <span class="text-[10px] text-emerald-800 font-extrabold bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">6. Khusus Diinput Mitra Penyewa</span>
                                             @elseif($req->kode === 'REQ_PERJANJIAN_SEWA')
                                                 <span class="text-[10px] text-purple-700 font-extrabold bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">7. Diinput Admin UPTD (Dapat Diunduh)</span>
                                             @elseif($req->kode === 'REQ_ADDENDUM_PKS')
@@ -838,35 +826,8 @@
                                             @endif
                                         </h4>
                                         <p class="text-[11px] text-gray-500 mt-0.5 leading-normal font-medium">
-                                            @if($req->kode === 'REQ_BUKTI_BAYAR')
-                                                @if($booking->skema_pembayaran === 'bertahap')
-                                                    Uang sewa tahun pertama wajib disetorkan ke Kasda (RKUD) Pemprov Jabar sebelum penandatanganan naskah PKS &amp; serah terima fisik aset. Bukti setor termin tahun ke-2 dan seterusnya diunggah pada tabel jadwal termin di bawah.
-                                                @else
-                                                    Surat Tanda Setoran (STS) lunas ke Rekening Kas Umum Daerah (RKUD) Pemprov Jawa Barat sebelum penandatanganan naskah PKS.
-                                                @endif
-                                            @else
-                                                {{ $req->deskripsi }}
-                                            @endif
+                                            {{ $req->deskripsi }}
                                         </p>
-                                        @if($req->kode === 'REQ_BUKTI_BAYAR' && !$isVerified)
-                                            @php $expectedPayment = $booking->expectedFirstPayment(); @endphp
-                                            @if($expectedPayment !== null)
-                                                <p class="mt-2 text-xs font-extrabold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 inline-block" data-field="nominal-pembayaran-pertama">
-                                                    Nominal yang harus disetor: Rp {{ number_format($expectedPayment, 0, ',', '.') }}
-                                                    <span class="font-semibold text-emerald-800">
-                                                        @if($booking->skema_pembayaran === 'bertahap')
-                                                            (Termin 1 = tarif per tahun &times; faktor penyesuaian {{ rtrim(rtrim(number_format($booking->paymentFactor() * 100, 2, ',', '.'), '0'), ',') }}%)
-                                                        @else
-                                                            (pelunasan seluruh masa sewa)
-                                                        @endif
-                                                    </span>
-                                                </p>
-                                            @else
-                                                <p class="mt-2 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 inline-block" data-field="nominal-pembayaran-belum-ada">
-                                                    Nominal pembayaran belum ditetapkan petugas. Anda akan diberi tahu setelah nilai sewa ditetapkan.
-                                                </p>
-                                            @endif
-                                        @endif
 
                                         @if($isAddendumReq)
                                             @if($docsForReq->isNotEmpty())
@@ -1101,22 +1062,6 @@
                                         <span>Unggah Berkas Perbaikan</span>
                                     </button>
                                 </form>
-                            @elseif(!$isBatchMode && $req->kode === 'REQ_BUKTI_BAYAR' && $canUpload && !$isVerified && $booking->expectedFirstPayment() === null)
-                                <div class="mt-3.5 pt-3 border-t border-gray-200/80 text-[11px] text-gray-500 font-medium">
-                                    Unggah bukti setor dibuka setelah petugas menetapkan nilai sewa dan nominal pembayaran.
-                                </div>
-                            @elseif(!$isBatchMode && $req->kode === 'REQ_BUKTI_BAYAR' && $canUpload && !$isVerified)
-                                <form action="{{ route('booking.upload-dokumen', $booking->kode_booking) }}" method="POST" enctype="multipart/form-data" class="mt-3.5 pt-3 border-t border-gray-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                                    @csrf
-                                    <input type="hidden" name="booking_requirement_id" value="{{ $req->id }}">
-                                    <div class="flex-grow">
-                                        <input type="file" name="dokumen_file" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-xs text-gray-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 file:cursor-pointer file:transition cursor-pointer bg-white p-1 rounded-xl border border-gray-200 focus:outline-none">
-                                    </div>
-                                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-xs transition shrink-0 flex items-center justify-center gap-1.5 cursor-pointer">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-                                        <span>{{ $doc ? 'Unggah Ulang Bukti Bayar (STS)' : 'Unggah Bukti Bayar Kasda (STS)' }}</span>
-                                    </button>
-                                </form>
                             @elseif($isNotApplicable)
                                 <div class="mt-3 pt-2.5 border-t border-gray-200/60 text-[11px] text-gray-400 italic">
                                     Dokumen ini khusus Badan Usaha/Hukum dan tidak diwajibkan untuk pemohon perorangan.
@@ -1240,8 +1185,11 @@
                 </div>
             </div>
 
-            <!-- Rencana Mekanisme Pembayaran Bertahap (HANYA Berlaku Khusus Skema Bertahap) -->
-            @if($booking->skema_pembayaran === 'bertahap')
+            <!-- Mekanisme Pembayaran Uang Sewa (kedua skema: sekaligus = 1 setoran pelunasan, bertahap = 1 setoran per tahun) -->
+            @php
+                $isInstallment = $booking->skema_pembayaran === 'bertahap';
+                $terminCount = $isInstallment ? max(1, (int) $booking->durasi_sewa_tahun) : 1;
+            @endphp
                 <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-blue-200/90 relative overflow-hidden">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-gray-100 gap-3">
                         <div class="flex items-start gap-3">
@@ -1251,16 +1199,20 @@
                             <div>
                                 <div class="flex items-center gap-2 mb-0.5">
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-200 uppercase tracking-wider">
-                                        Khusus Skema Bertahap
+                                        {{ $isInstallment ? 'Skema Bertahap' : 'Skema Sekaligus' }}
                                     </span>
                                     <span class="text-xs text-gray-400 font-bold">&bull;</span>
-                                    <span class="text-xs font-bold text-gray-600">{{ $booking->durasi_sewa_tahun }} Termin Tahunan</span>
+                                    <span class="text-xs font-bold text-gray-600">{{ $isInstallment ? $booking->durasi_sewa_tahun.' Termin Tahunan' : 'Pelunasan 1 Kali' }}</span>
                                 </div>
                                 <h3 class="text-base font-extrabold text-gray-900 leading-snug">
-                                    Ketentuan &amp; Mekanisme Pembayaran Bertahap
+                                    {{ $isInstallment ? 'Ketentuan & Mekanisme Pembayaran Bertahap' : 'Pelunasan Uang Sewa (Sekaligus)' }}
                                 </h3>
                                 <p class="text-xs text-gray-500 mt-0.5 font-medium">
-                                    Sesuai Permendagri No. 19/2016 jo. No. 7/2024 dan Perda Jabar No. 3/2026, pembayaran sewa bertahap dituangkan secara mengikat dalam naskah Perjanjian Kerja Sama (PKS).
+                                    @if($isInstallment)
+                                        Sesuai Permendagri No. 19/2016 jo. No. 7/2024 dan Perda Jabar No. 3/2026, pembayaran sewa bertahap dituangkan secara mengikat dalam naskah Perjanjian Kerja Sama (PKS).
+                                    @else
+                                        Seluruh uang sewa masa sewa wajib disetor lunas ke Kas Umum Daerah sebelum penandatanganan PKS.
+                                    @endif
                                 </p>
                             </div>
                         </div>
@@ -1268,7 +1220,7 @@
                         <div class="shrink-0 self-start sm:self-auto">
                             <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-xs font-extrabold">
                                 <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
-                                <span>Termin 1 Wajib Sebelum PKS</span>
+                                <span>{{ $isInstallment ? 'Termin 1 Wajib Sebelum PKS' : 'Pelunasan Wajib Sebelum PKS' }}</span>
                             </span>
                         </div>
                     </div>
@@ -1278,9 +1230,13 @@
                         <div class="flex items-start gap-3 text-xs leading-relaxed text-blue-950">
                             <svg class="w-5 h-5 text-blue-700 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             <div>
-                                <strong class="font-extrabold text-blue-950 block mb-0.5">Aturan Pokok Pembayaran Bertahap Sewa BMD:</strong>
+                                <strong class="font-extrabold text-blue-950 block mb-0.5">{{ $isInstallment ? 'Aturan Pokok Pembayaran Bertahap Sewa BMD:' : 'Aturan Pokok Pelunasan Sewa BMD:' }}</strong>
                                 <span>
-                                    Uang sewa <strong>Termin Pertama (Tahun ke-1) wajib disetorkan lunas ke Kas Daerah</strong> sebelum penandatanganan PKS dan Berita Acara Serah Terima (BAST). Pembayaran termin tahun ke-2 dan seterusnya dibayarkan paling lambat <strong>30 (tiga puluh) hari kalender</strong> sebelum masa sewa tahun berjalan dimulai, sesuai tanggal jatuh tempo yang ditetapkan resmi pada naskah PKS.
+                                    @if($isInstallment)
+                                        Uang sewa <strong>Termin Pertama (Tahun ke-1) wajib disetorkan lunas ke Kas Daerah</strong> sebelum penandatanganan PKS dan Berita Acara Serah Terima (BAST). Pembayaran termin tahun ke-2 dan seterusnya dibayarkan paling lambat <strong>30 (tiga puluh) hari kalender</strong> sebelum masa sewa tahun berjalan dimulai, sesuai tanggal jatuh tempo yang ditetapkan resmi pada naskah PKS.
+                                    @else
+                                        Urutan: <strong>(1) klik Minta Kode Billing, (2) tunggu Admin UPTD menerbitkan kode billing beserta surat pemberitahuan pembayaran, (3) setor ke Kas Umum Daerah dan unggah bukti setor, (4) tunggu Admin UPTD mengesahkan lunas</strong>. PKS baru dapat dibuat dan ditandatangani setelah uang sewa dinyatakan lunas.
+                                    @endif
                                 </span>
                             </div>
                         </div>
@@ -1290,11 +1246,11 @@
                     <div class="space-y-3.5 mb-6">
                         <h4 class="text-xs font-black uppercase tracking-wider text-gray-700 flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                            <span>Simulasi Jadwal Pembayaran Termin (Durasi {{ $booking->durasi_sewa_tahun }} Tahun)</span>
+                            <span>{{ $isInstallment ? 'Simulasi Jadwal Pembayaran Termin (Durasi '.$booking->durasi_sewa_tahun.' Tahun)' : 'Setoran Pelunasan Uang Sewa' }}</span>
                         </h4>
 
                         <div class="grid grid-cols-1 gap-3.5">
-                            @for($t = 1; $t <= $booking->durasi_sewa_tahun; $t++)
+                            @for($t = 1; $t <= $terminCount; $t++)
                                 @php
                                     $terminPayment = $booking->payments->firstWhere('termin_ke', $t);
                                     $hasUploaded = false;
@@ -1310,7 +1266,7 @@
                                     $hasIssuedCode = $terminPayment?->hasIssuedPaymentCode() ?? false;
                                     $kodePembayaran = $terminPayment?->kode_pembayaran;
                                     $kodeBayarUrl = $terminPayment?->kode_bayar_file_url;
-                                    $nominalKewajiban = $terminPayment?->nominal_kewajiban ?? ($t === 1 ? $booking->installmentAmount() : null);
+                                    $nominalKewajiban = $terminPayment?->nominal_kewajiban ?? ($t === 1 ? $booking->expectedFirstPayment() : null);
 
                                     $btnColorClass = match ($dueUrgency) {
                                         'overdue' => 'bg-rose-600 hover:bg-rose-700 text-white',
@@ -1325,38 +1281,16 @@
                                         $urgencySuffix = $daysUntilDue === 0 ? ' (Jatuh Tempo Hari Ini)' : " (Sisa {$daysUntilDue} Hari)";
                                     }
 
-                                    if ($t === 1) {
-                                        $reqBukti = $allReqs->firstWhere('kode', 'REQ_BUKTI_BAYAR');
-                                        $docBukti1 = $reqBukti ? $uploadedDocs->get($reqBukti->id) : null;
-                                        if ($terminPayment && $terminPayment->file_path) {
-                                            $hasUploaded = true;
-                                            $filePath = $terminPayment->bukti_url;
-                                            $fileName = $terminPayment->file_name;
-                                            $stsNumber = $terminPayment->nomor_sts;
-                                            $paymentDate = $terminPayment->tanggal_bayar;
-                                            $statusKey = $terminPayment->status_pembayaran;
-                                            $catatanTermin = $terminPayment->catatan;
-                                        } elseif ($docBukti1 && $docBukti1->file_path) {
-                                            $hasUploaded = true;
-                                            $filePath = route('booking.documents.view', $docBukti1);
-                                            $fileName = $docBukti1->file_name;
-                                            $stsNumber = $docBukti1->nomor_dokumen;
-                                            $paymentDate = $docBukti1->tanggal_dokumen;
-                                            $statusKey = ($docBukti1->status_verifikasi === 'verified' ? 'lunas' : ($docBukti1->status_verifikasi === 'revision' ? 'ditolak' : 'pending_verifikasi'));
-                                            $catatanTermin = $docBukti1->catatan;
-                                        }
-                                    } else {
-                                        if ($terminPayment) {
-                                            $statusKey = $terminPayment->status_pembayaran ?? 'menunggu_pembayaran';
-                                            $catatanTermin = $terminPayment->catatan;
-                                        }
-                                        if ($terminPayment && $terminPayment->file_path) {
-                                            $hasUploaded = true;
-                                            $filePath = $terminPayment->bukti_url;
-                                            $fileName = $terminPayment->file_name;
-                                            $stsNumber = $terminPayment->nomor_sts;
-                                            $paymentDate = $terminPayment->tanggal_bayar;
-                                        }
+                                    if ($terminPayment) {
+                                        $statusKey = $terminPayment->status_pembayaran ?? 'menunggu_pembayaran';
+                                        $catatanTermin = $terminPayment->catatan;
+                                    }
+                                    if ($terminPayment && $terminPayment->file_path) {
+                                        $hasUploaded = true;
+                                        $filePath = $terminPayment->bukti_url;
+                                        $fileName = $terminPayment->file_name;
+                                        $stsNumber = $terminPayment->nomor_sts;
+                                        $paymentDate = $terminPayment->tanggal_bayar;
                                     }
                                 @endphp
 
@@ -1373,7 +1307,7 @@
                                             <div>
                                                 <div class="flex items-center gap-2 flex-wrap">
                                                     <h5 class="text-xs sm:text-sm font-extrabold text-gray-900">
-                                                        Termin ke-{{ $t }} (Sewa Tahun ke-{{ $t }})
+                                                        {{ $isInstallment ? 'Termin ke-'.$t.' (Sewa Tahun ke-'.$t.')' : 'Pelunasan Uang Sewa (Sekaligus)' }}
                                                     </h5>
                                                     @if($t === 1)
                                                         <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
@@ -1415,7 +1349,7 @@
 
                                                 <p class="text-[11px] text-gray-500 mt-1 leading-normal font-medium">
                                                     @if($t === 1)
-                                                        Wajib disetor lunas setelah Keputusan Gubernur terbit, sebelum tanda tangan naskah PKS dan serah terima kunci/fisik aset.
+                                                        Klik <strong>Minta Kode Billing</strong> terlebih dahulu; setelah Admin UPTD menerbitkan kode billing dan surat pemberitahuan pembayaran, setor ke Kas Umum Daerah dan unggah bukti setor. Wajib lunas sebelum tanda tangan naskah PKS dan serah terima kunci/fisik aset.
                                                     @else
                                                         Untuk termin lanjutan, klik <strong>Minta Kode Pembayaran</strong> terlebih dahulu agar Admin UPTD menerbitkan kode billing sebelum penyetoran.
                                                     @endif
@@ -1480,29 +1414,44 @@
 
                                     <!-- Bagian Tombol & Formulir Unggah Bukti Setor -->
                                     <div class="mt-3.5 pt-3 border-t border-gray-200/70">
-                                        @if($t === 1)
-                                            <div class="flex items-center justify-between text-xs text-gray-500 font-medium">
-                                                <div class="flex items-center gap-1.5 text-emerald-800 text-[11px]">
-                                                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                                    <span>Terhubung dengan <strong>Berkas Persyaratan No. 9</strong> (Bukti Setor PAD Termin ke-1).</span>
-                                                </div>
-                                                <a href="#requirement-REQ_BUKTI_BAYAR" class="text-emerald-700 hover:text-emerald-900 font-extrabold text-[11px] hover:underline shrink-0">
-                                                    Lihat Slot Berkas No. 9 &uarr;
-                                                </a>
-                                            </div>
+                                        @php
+                                            $firstPaymentNotOpen = $t === 1 && $statusKey !== 'lunas' && $booking->status !== 'approved';
+                                            $firstNominalUnset = $t === 1 && $statusKey !== 'lunas' && $booking->expectedFirstPayment() === null;
+                                        @endphp
+                                        @if($t === 1 && $statusKey !== 'lunas')
+                                            @if($booking->expectedFirstPayment() !== null)
+                                                <p class="mb-3 text-xs font-extrabold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 inline-block" data-field="nominal-pembayaran-pertama">
+                                                    Nominal yang harus disetor: Rp {{ number_format($booking->expectedFirstPayment(), 0, ',', '.') }}
+                                                    <span class="font-semibold text-emerald-800">
+                                                        @if($isInstallment)
+                                                            (Termin 1 = tarif per tahun &times; faktor penyesuaian {{ rtrim(rtrim(number_format($booking->paymentFactor() * 100, 2, ',', '.'), '0'), ',') }}%)
+                                                        @else
+                                                            (pelunasan seluruh masa sewa)
+                                                        @endif
+                                                    </span>
+                                                </p>
+                                            @else
+                                                <p class="mb-3 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 inline-block" data-field="nominal-pembayaran-belum-ada">
+                                                    Nominal pembayaran belum ditetapkan petugas. Anda akan diberi tahu setelah nilai sewa ditetapkan.
+                                                </p>
+                                            @endif
+                                        @endif
+                                        @if($firstPaymentNotOpen)
+                                            <div class="text-[11px] text-gray-500 font-medium">Permintaan kode billing dibuka setelah Keputusan Gubernur disahkan.</div>
+                                        @elseif($firstNominalUnset && ! $hasIssuedCode)
+                                            <div class="text-[11px] text-gray-500 font-medium">Permintaan kode billing dibuka setelah petugas menetapkan nilai sewa dan nominal pembayaran.</div>
                                         @else
-                                            <!-- Alur Termin Lanjutan (Termin 2 dst.): Minta Kode Bayar -> Admin Upload Kode -> Unggah Bukti Setor -->
                                             @if($statusKey === 'lunas')
                                                 <div class="flex items-center gap-1.5 text-emerald-800 text-xs font-bold">
                                                     <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                                    <span>Setoran Kasda Termin ke-{{ $t }} telah diverifikasi sah dan lunas.</span>
+                                                    <span>Setoran Kasda{{ $isInstallment ? ' Termin ke-'.$t : ' (pelunasan uang sewa)' }} telah diverifikasi sah dan lunas.</span>
                                                 </div>
                                             @elseif(! $hasIssuedCode && ! in_array($statusKey, ['kode_terbit', 'pending_verifikasi', 'ditolak'], true))
                                                 @if($statusKey === 'kode_diminta')
                                                     <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                                         <div class="flex items-center gap-2 font-semibold">
                                                             <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                                            <span>Permintaan kode pembayaran Termin ke-{{ $t }} sudah dikirim. Menunggu Admin UPTD menerbitkan kode bayar.</span>
+                                                            <span>Permintaan kode billing{{ $isInstallment ? ' Termin ke-'.$t : '' }} sudah dikirim. Menunggu Admin UPTD menerbitkan kode billing dan surat pemberitahuan pembayaran.</span>
                                                         </div>
                                                         @if($urgencySuffix)
                                                             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black {{ $dueUrgency === 'overdue' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white' }} shrink-0">
@@ -1516,7 +1465,7 @@
                                                         <input type="hidden" name="termin_ke" value="{{ $t }}">
                                                         <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl {{ $btnColorClass }} active:scale-[0.98] font-extrabold text-xs transition cursor-pointer shadow-2xs">
                                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
-                                                            <span>Minta Kode Pembayaran Termin ke-{{ $t }}{{ $urgencySuffix }}</span>
+                                                            <span>{{ $isInstallment ? 'Minta Kode Billing Termin ke-'.$t : 'Minta Kode Billing' }}{{ $urgencySuffix }}</span>
                                                         </button>
                                                     </form>
                                                 @endif
@@ -1535,7 +1484,7 @@
                                                         @if($kodeBayarUrl)
                                                             <a href="{{ $kodeBayarUrl }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-blue-800 hover:bg-blue-100 font-extrabold text-[11px] transition shrink-0">
                                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                                                <span>Lihat / Unduh Berkas Kode Bayar</span>
+                                                                <span>Lihat / Unduh Surat Pemberitahuan Pembayaran</span>
                                                             </a>
                                                         @endif
                                                     </div>
@@ -1544,7 +1493,7 @@
                                                 <details class="group">
                                                     <summary class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl {{ $btnColorClass }} active:scale-[0.98] font-extrabold text-xs transition cursor-pointer select-none shadow-2xs">
                                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                                        <span>{{ $hasUploaded ? 'Unggah Ulang Bukti Setor Termin ke-' . $t : 'Unggah Bukti Setor Termin ke-' . $t }}{{ $urgencySuffix }}</span>
+                                                        <span>{{ $hasUploaded ? 'Unggah Ulang Bukti Setor' : 'Unggah Bukti Setor' }}{{ $isInstallment ? ' Termin ke-' . $t : '' }}{{ $urgencySuffix }}</span>
                                                     </summary>
 
                                                     <form action="{{ route('booking.upload-termin', $booking->kode_booking) }}" method="POST" enctype="multipart/form-data" class="mt-3 p-4 rounded-2xl bg-white border border-blue-200/90 shadow-2xs space-y-3">
@@ -1576,7 +1525,7 @@
                                                         <div class="pt-2 flex justify-end">
                                                             <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-extrabold text-xs shadow-xs transition cursor-pointer flex items-center gap-1.5">
                                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-                                                                <span>Kirim Bukti Setor Termin ke-{{ $t }}</span>
+                                                                <span>Kirim Bukti Setor{{ $isInstallment ? ' Termin ke-'.$t : '' }}</span>
                                                             </button>
                                                         </div>
                                                     </form>
@@ -1602,14 +1551,15 @@
                                 <strong class="text-gray-900 block font-bold text-sm">Surat Tanda Setoran (STS) / Kode Billing BPKAD Jabar</strong>
                                 <span class="text-[11px] text-gray-500 block mt-0.5">Diterbitkan oleh tim UPTD BPKAD Jabar pada tahapan verifikasi</span>
                             </div>
+                            @if($isInstallment)
                             <div class="md:col-span-2 pt-3 border-t border-gray-200/80 text-[11px] text-gray-600 leading-relaxed font-medium">
                                 <strong class="text-gray-900 font-bold">Catatan Kepatuhan PKS:</strong> Apabila penyewa terlambat menyetorkan termin tahunan melewati tanggal jatuh tempo yang tertuang dalam PKS, berlaku denda keterlambatan sebesar <strong>1‰ (satu permil) per hari kalender</strong> serta peringatan tertulis (SP 1, SP 2, SP 3). Jika kewajiban tidak diselesaikan, Pemprov Jabar berhak memutus PKS secara sepihak dan menarik kembali penguasaan aset.
                             </div>
+                            @endif
                         </div>
                     </div>
 
                 </div>
-            @endif
 
         </div>
 

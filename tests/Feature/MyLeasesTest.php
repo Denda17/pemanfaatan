@@ -13,11 +13,13 @@ use App\Services\LeasePaymentSchedule;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 class MyLeasesTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $tenant;
 
@@ -81,6 +83,10 @@ class MyLeasesTest extends TestCase
 
     private function document(Booking $booking, string $kode): BookingDocument
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($booking);
+        }
+
         return BookingDocument::create([
             'booking_id' => $booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -220,7 +226,7 @@ class MyLeasesTest extends TestCase
         $this->assertSame('Belum Dibayar', $before['status']);
         $this->assertSame(120000000.0, $before['nominal']);
 
-        $this->document($lease->booking, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($lease->booking);
 
         $this->assertSame('Lunas', $builder->for($lease->fresh(['booking.payments']))['rows'][0]['status']);
     }

@@ -7,7 +7,6 @@ use App\Filament\Resources\BookingResource\RelationManagers\DocumentsRelationMan
 use App\Models\Asset;
 use App\Models\Booking;
 use App\Models\BookingDocument;
-use App\Models\BookingPayment;
 use App\Models\BookingRequirement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -15,11 +14,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 class WorkflowTimelineTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $applicant;
 
@@ -62,6 +63,10 @@ class WorkflowTimelineTest extends TestCase
 
     private function document(Booking $booking, string $kode, string $status = 'verified', ?string $number = null, ?string $date = null): BookingDocument
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($booking);
+        }
+
         return BookingDocument::create([
             'booking_id' => $booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -121,12 +126,11 @@ class WorkflowTimelineTest extends TestCase
             $this->document($booking, 'REQ_PERJANJIAN_SEWA', 'verified', '045/PKS/2026', now()->toDateString());
         }
 
-        if ($paid && $scheme === 'sekaligus') {
-            $this->document($booking, 'REQ_BUKTI_BAYAR');
-        }
-
-        if ($paid && $scheme === 'bertahap') {
-            BookingPayment::create(['booking_id' => $booking->id, 'termin_ke' => 1, 'tahun_ke' => 'Tahun ke-1', 'status_pembayaran' => 'lunas']);
+        // Model menolak PKS sebelum lunas: helper melunasi dulu, lalu skenario "belum lunas" mengembalikan statusnya.
+        if ($paid) {
+            $this->settleFirstPayment($booking);
+        } elseif ($pks) {
+            $booking->payments()->where('termin_ke', 1)->update(['status_pembayaran' => 'pending_verifikasi']);
         }
 
         $this->save($booking, 'contract_signed');
@@ -203,7 +207,7 @@ class WorkflowTimelineTest extends TestCase
         $booking = $this->booking('approved');
         $this->assertSame(5, $booking->status_step);
 
-        $this->document($booking, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($booking);
         $this->assertSame(6, $booking->fresh()->status_step);
 
         $booking->update(['status' => 'contract_signed']);

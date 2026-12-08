@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use Tests\TestCase;
 class LeaseValueTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $admin;
 
@@ -60,13 +62,17 @@ class LeaseValueTest extends TestCase
 
         $this->document($booking, 'REQ_KEPUTUSAN_GUBERNUR', '032/Kepgub/2026', now()->subDays(10)->toDateString());
         $this->document($booking, 'REQ_PERJANJIAN_SEWA', '045/PKS/2026', now()->toDateString());
-        $this->document($booking, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($booking);
 
         return $booking;
     }
 
     private function document(Booking $booking, string $kode, ?string $number = null, ?string $date = null): void
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($booking);
+        }
+
         BookingDocument::create([
             'booking_id' => $booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -249,7 +255,7 @@ class LeaseValueTest extends TestCase
             ->assertFormSet(['total_nilai_sewa' => 375000000.0]);
 
         // Skema bertahap: Termin 1 harus sudah lunas sebelum PKS ditandatangani.
-        BookingPayment::create(['booking_id' => $booking->id, 'termin_ke' => 1, 'tahun_ke' => 'Tahun ke-1', 'nominal_kewajiban' => 125000000, 'status_pembayaran' => 'lunas']);
+        BookingPayment::updateOrCreate(['booking_id' => $booking->id, 'termin_ke' => 1], ['tahun_ke' => 'Tahun ke-1', 'nominal_kewajiban' => 125000000, 'status_pembayaran' => 'lunas']);
 
         $this->edit($booking)->fillForm(['status' => 'contract_signed', 'nilai_sewa_tahunan' => 100000000])->call('save');
 

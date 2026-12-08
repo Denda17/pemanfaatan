@@ -907,7 +907,7 @@ class MarketplaceAndBookingTest extends TestCase
         $viewBertahap = $this->actingAs($userBisnis, 'web')->get('/status-booking/'.$bookingBisnis->kode_booking);
         $viewBertahap->assertStatus(200);
         $viewBertahap->assertSee('Ketentuan & Mekanisme Pembayaran Bertahap');
-        $viewBertahap->assertSee('Khusus Skema Bertahap');
+        $viewBertahap->assertSee('Skema Bertahap');
         $viewBertahap->assertSee('Simulasi Jadwal Pembayaran Termin (Durasi 7 Tahun)');
         $viewBertahap->assertSee('Termin ke-1 (Sewa Tahun ke-1)');
         $viewBertahap->assertSee('Syarat Mutlak Akad & Kunci');
@@ -955,24 +955,22 @@ class MarketplaceAndBookingTest extends TestCase
             'tanggal_booking' => now(),
         ]);
 
-        // Verifikasi label dinamis persyaratan no. 9
-        $resSekaligus = $this->actingAs($userSekaligus, 'web')->get('/status-booking/'.$bookingSekaligus->kode_booking);
-        $resSekaligus->assertStatus(200);
-        $resSekaligus->assertSee('Bukti Setor PAD (Pelunasan 100% Sewa)');
+        // Panel pembayaran memakai wording sesuai skema.
+        $this->actingAs($userSekaligus, 'web')->get('/status-booking/'.$bookingSekaligus->kode_booking)
+            ->assertOk()->assertSee('Pelunasan Uang Sewa (Sekaligus)')->assertDontSee('Bukti Setor PAD (Pelunasan 100% Sewa)');
+        $this->actingAs($userBertahap, 'web')->get('/status-booking/'.$bookingBertahap->kode_booking)
+            ->assertOk()->assertSee('Termin ke-1 (Sewa Tahun ke-1)');
 
-        $resBertahap = $this->actingAs($userBertahap, 'web')->get('/status-booking/'.$bookingBertahap->kode_booking);
-        $resBertahap->assertStatus(200);
-        $resBertahap->assertSee('Bukti Setor PAD (Termin Ke-1 - Tahun Pertama)');
-
-        // Unggah berkas no 9 (REQ_BUKTI_BAYAR) pada booking bertahap -> sinkron ke termin 1
-        $reqBukti = BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->first();
-        $fileTermin1 = UploadedFile::fake()->create('bukti_bayar_termin1.pdf', 300, 'application/pdf');
-
-        $uploadDoc1 = $this->actingAs($userBertahap, 'web')->post('/status-booking/'.$bookingBertahap->kode_booking.'/upload-dokumen', [
-            'booking_requirement_id' => $reqBukti->id,
-            'dokumen_file' => $fileTermin1,
-        ]);
-        $uploadDoc1->assertSessionHas('success');
+        // Setoran termin 1 bertahap lewat kode billing yang diterbitkan admin
+        $bookingBertahap->update(['status' => 'approved']);
+        $this->actingAs($userBertahap, 'web')->post('/status-booking/'.$bookingBertahap->kode_booking.'/minta-kode-termin', ['termin_ke' => 1])
+            ->assertSessionHas('success');
+        BookingPayment::where('booking_id', $bookingBertahap->id)->where('termin_ke', 1)
+            ->update(['kode_pembayaran' => '8800000001', 'status_pembayaran' => 'kode_terbit', 'kode_diterbitkan_at' => now()]);
+        $this->actingAs($userBertahap, 'web')->post('/status-booking/'.$bookingBertahap->kode_booking.'/upload-termin', [
+            'termin_ke' => 1,
+            'bukti_file' => UploadedFile::fake()->create('bukti_bayar_termin1.pdf', 300, 'application/pdf'),
+        ])->assertSessionHas('success');
 
         $this->assertDatabaseHas('booking_payments', [
             'booking_id' => $bookingBertahap->id,
@@ -980,6 +978,8 @@ class MarketplaceAndBookingTest extends TestCase
             'status_pembayaran' => 'pending_verifikasi',
         ]);
 
+        // Termin 2 baru dapat diminta setelah sewa berjalan
+        $bookingBertahap->update(['status' => 'contract_signed']);
         // Minta kode pembayaran & terbitkan kode bayar oleh admin sebelum unggah termin ke-2
         $this->actingAs($userBertahap, 'web')->post('/status-booking/'.$bookingBertahap->kode_booking.'/minta-kode-termin', [
             'termin_ke' => 2,

@@ -56,11 +56,21 @@ class FirstPaymentAmountTest extends TestCase
         ]);
     }
 
-    private function upload(Booking $booking): TestResponse
+    /**
+     * Unggah bukti setor lewat rute termin; kode billing (diterbitkan admin) disiapkan dulu bila diminta.
+     */
+    private function upload(Booking $booking, bool $withCode = true): TestResponse
     {
-        return $this->actingAs($this->applicant)->post(route('booking.upload-dokumen', $booking->kode_booking), [
-            'booking_requirement_id' => BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->firstOrFail()->id,
-            'dokumen_file' => UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf'),
+        if ($withCode) {
+            BookingPayment::firstOrCreate(
+                ['booking_id' => $booking->id, 'termin_ke' => 1],
+                ['tahun_ke' => 'Tahun ke-1', 'kode_pembayaran' => 'BILL-0001', 'status_pembayaran' => 'kode_terbit'],
+            );
+        }
+
+        return $this->actingAs($this->applicant)->post(route('booking.upload-termin', $booking->kode_booking), [
+            'termin_ke' => 1,
+            'bukti_file' => UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf'),
         ]);
     }
 
@@ -76,9 +86,13 @@ class FirstPaymentAmountTest extends TestCase
         foreach (['sekaligus', 'bertahap'] as $scheme) {
             $booking = $this->booking($scheme);
 
-            $this->upload($booking)->assertSessionHas('error');
-            $this->assertSame(0, $booking->documents()->count());
+            $this->upload($booking, withCode: false)->assertSessionHas('error');
             $this->assertSame(0, $booking->payments()->count());
+
+            // Bahkan dengan kode terbit, nominal yang belum ditetapkan menahan unggahan bukti setor.
+            $this->upload($booking)->assertSessionHas('error');
+            $this->assertNull($booking->payments()->first()->file_path);
+            $booking->payments()->delete();
 
             $this->actingAs($this->applicant)->get(route('booking.status', $booking->kode_booking))
                 ->assertOk()->assertSee('Nominal pembayaran belum ditetapkan petugas');
@@ -161,27 +175,27 @@ class FirstPaymentAmountTest extends TestCase
         $this->assertNull($payment->fresh()->catatan);
     }
 
-    public function test_verifying_a_lump_sum_proof_records_the_deposit_on_the_booking(): void
+    public function test_settling_a_lump_sum_payment_records_the_deposit_on_the_booking(): void
     {
         $booking = $this->booking('sekaligus', 3, 100000000);
         $this->upload($booking)->assertSessionHasNoErrors();
-        $proof = BookingDocument::where('booking_id', $booking->id)->firstOrFail();
+        $payment = BookingPayment::where('booking_id', $booking->id)->where('termin_ke', 1)->firstOrFail();
+        $this->assertEquals(300000000, $payment->nominal_kewajiban);
 
-        // Bukti setor termasuk berkas administrasi, bukan tab bawaan (berkas pemohon).
         $manager = fn () => Livewire::actingAs($this->admin)
-            ->test(DocumentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
-            ->set('activeTab', 'administrasi');
+            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class]);
 
-        $manager()->callTableAction('verifikasi', $proof, data: ['nominal_disetor' => 290000000])
+        $manager()->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 290000000])
             ->assertHasTableActionErrors(['catatan_selisih' => 'required']);
-        $this->assertSame('pending', $proof->fresh()->status_verifikasi);
+        $this->assertSame('pending_verifikasi', $payment->fresh()->status_pembayaran);
 
-        $manager()->callTableAction('verifikasi', $proof, data: ['nominal_disetor' => 290000000, 'catatan_selisih' => 'Potongan administrasi bank Rp 10 jt.'])
+        $manager()->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 290000000, 'catatan_selisih' => 'Potongan administrasi bank Rp 10 jt.'])
             ->assertHasNoTableActionErrors();
 
-        $this->assertSame('verified', $proof->fresh()->status_verifikasi);
+        $this->assertSame('lunas', $payment->fresh()->status_pembayaran);
+        $this->assertTrue($booking->fresh()->isFirstPaymentSettled());
         $this->assertEquals(290000000, $booking->fresh()->nominal_disetor_pertama);
-        $this->assertStringContainsString('Potongan administrasi', (string) $proof->fresh()->catatan);
+        $this->assertStringContainsString('Potongan administrasi', (string) $payment->fresh()->catatan);
     }
 
     public function test_verifying_an_ordinary_document_needs_no_deposit_form(): void

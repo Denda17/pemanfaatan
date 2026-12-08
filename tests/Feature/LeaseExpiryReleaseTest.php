@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 /**
@@ -23,6 +24,7 @@ use Tests\TestCase;
 class LeaseExpiryReleaseTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     private User $applicant;
 
@@ -36,6 +38,10 @@ class LeaseExpiryReleaseTest extends TestCase
 
     private function document(Booking $booking, string $kode, ?string $number = null, ?string $date = null): void
     {
+        if ($kode === 'REQ_PERJANJIAN_SEWA') {
+            $this->settleFirstPayment($booking);
+        }
+
         BookingDocument::create([
             'booking_id' => $booking->id,
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
@@ -73,7 +79,7 @@ class LeaseExpiryReleaseTest extends TestCase
 
         $this->document($booking, 'REQ_KEPUTUSAN_GUBERNUR', '032/Kepgub/2026', now()->subDays(10)->toDateString());
         $this->document($booking, 'REQ_PERJANJIAN_SEWA', '045/PKS/'.$booking->id, $pksDate);
-        $this->document($booking, 'REQ_BUKTI_BAYAR');
+        $this->settleFirstPayment($booking);
 
         Livewire::actingAs(User::factory()->create(['role' => 'admin', 'is_active' => true]))
             ->test(EditBooking::class, ['record' => $booking->id])

@@ -13,11 +13,13 @@ use App\Models\BookingRequirement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Livewire;
+use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
 class AdminPanelUxAndWorkflowTest extends TestCase
 {
     use DatabaseTransactions;
+    use SettlesFirstPayment;
 
     public function test_admin_dashboard_renders_action_inbox_and_clean_modern_elements(): void
     {
@@ -103,6 +105,8 @@ class AdminPanelUxAndWorkflowTest extends TestCase
         $this->assertSame('approved', $booking->status);
 
         // 2. PKS terverifikasi tetapi uang sewa belum lunas -> tetap diblokir
+        // Model menolak PKS sebelum lunas, jadi PKS dicatat saat lunas lalu setoran dikembalikan ke status menunggu verifikasi.
+        $payment = $this->settleFirstPayment($booking);
         $reqPks = BookingRequirement::where('kode', 'REQ_PERJANJIAN_SEWA')->firstOrFail();
         BookingDocument::create([
             'booking_id' => $booking->id,
@@ -115,6 +119,7 @@ class AdminPanelUxAndWorkflowTest extends TestCase
             'status_verifikasi' => 'verified',
             'admin_id' => $admin->id,
         ]);
+        $payment->update(['status_pembayaran' => 'pending_verifikasi']);
 
         Livewire::actingAs($admin)
             ->test(EditBooking::class, ['record' => $booking->id])
@@ -124,17 +129,7 @@ class AdminPanelUxAndWorkflowTest extends TestCase
         $this->assertSame('approved', $booking->fresh()->status);
 
         // 3. Setelah bukti setor terverifikasi (skema sekaligus) -> diizinkan & aset otomatis 'tersewa'
-        BookingDocument::create([
-            'booking_id' => $booking->id,
-            'booking_requirement_id' => BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->firstOrFail()->id,
-            'nomor_dokumen' => 'STS/001',
-            'tanggal_dokumen' => now(),
-            'file_path' => 'booking-documents/bukti.pdf',
-            'file_name' => 'bukti.pdf',
-            'file_size' => 1024,
-            'status_verifikasi' => 'verified',
-            'admin_id' => $admin->id,
-        ]);
+        $payment->update(['status_pembayaran' => 'lunas']);
 
         Livewire::actingAs($admin)
             ->test(EditBooking::class, ['record' => $booking->id])

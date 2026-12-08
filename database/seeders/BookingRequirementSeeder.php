@@ -151,15 +151,6 @@ class BookingRequirementSeeder extends Seeder
                 'urutan' => 13,
             ],
             [
-                'kode' => 'REQ_BUKTI_BAYAR',
-                'nama_persyaratan' => 'Bukti Bayar (oleh mitra)',
-                'deskripsi' => 'Bukti setor uang sewa (Surat Tanda Setoran / STS Kas Daerah) yang diunggah oleh mitra penyewa.',
-                'kategori' => 'administrasi',
-                'diunggah_oleh' => 'mitra',
-                'is_required' => true,
-                'urutan' => 14,
-            ],
-            [
                 'kode' => 'REQ_PERJANJIAN_SEWA',
                 'nama_persyaratan' => 'Perjanjian Sewa',
                 'deskripsi' => 'Naskah Perjanjian Kerjasama (PKS) Sewa definitif yang telah ditandatangani kedua belah pihak di atas meterai sah.',
