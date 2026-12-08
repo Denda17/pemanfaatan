@@ -175,9 +175,9 @@ class MyLeasesTest extends TestCase
 
     public function test_installment_schedule_shows_status_per_termin_and_due_dates_only_when_set(): void
     {
-        $lease = $this->lease('Objek Bertahap', ['skema_pembayaran' => 'bertahap']);
-        BookingPayment::create(['booking_id' => $lease->booking_id, 'termin_ke' => 1, 'tahun_ke' => 'Tahun ke-1', 'nominal_kewajiban' => 60000000, 'status_pembayaran' => 'lunas']);
-        BookingPayment::create(['booking_id' => $lease->booking_id, 'termin_ke' => 2, 'tahun_ke' => 'Tahun ke-2', 'nominal_kewajiban' => 60000000, 'status_pembayaran' => 'kode_terbit', 'tanggal_jatuh_tempo' => '2027-11-30']);
+        $lease = $this->lease('Objek Bertahap', ['skema_pembayaran' => 'bertahap'], ['total_sewa' => 144000000]);
+        BookingPayment::create(['booking_id' => $lease->booking_id, 'termin_ke' => 1, 'tahun_ke' => 'Tahun ke-1', 'nominal_kewajiban' => 72000000, 'status_pembayaran' => 'lunas']);
+        BookingPayment::create(['booking_id' => $lease->booking_id, 'termin_ke' => 2, 'tahun_ke' => 'Tahun ke-2', 'nominal_kewajiban' => 72000000, 'status_pembayaran' => 'kode_terbit', 'tanggal_jatuh_tempo' => '2027-11-30']);
 
         $schedule = app(LeasePaymentSchedule::class)->for($lease->fresh(['booking.payments']));
 
@@ -192,13 +192,14 @@ class MyLeasesTest extends TestCase
         $this->actingAs($this->tenant)->get(route('lease.my'))->assertSee('30/11/2027')->assertSee('Termin 2');
     }
 
-    public function test_an_unissued_termin_uses_the_annual_value_and_shows_as_unpaid(): void
+    public function test_an_unissued_termin_uses_the_annual_value_times_the_factor_and_shows_as_unpaid(): void
     {
         $lease = $this->lease('Objek Termin Belum Ada', ['skema_pembayaran' => 'bertahap']);
 
         $rows = app(LeasePaymentSchedule::class)->for($lease->fresh(['booking.payments']))['rows'];
 
-        $this->assertSame(60000000.0, $rows[1]['nominal']);
+        // Sewa 2 tahun bertahap: 60 jt × faktor 120%.
+        $this->assertSame(72000000.0, $rows[1]['nominal']);
         $this->assertSame('Belum Dibayar', $rows[1]['status']);
         $this->assertSame('01/11/2027 – 31/10/2028', $rows[1]['period']);
     }

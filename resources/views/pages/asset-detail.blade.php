@@ -923,6 +923,9 @@
                                         </div>
                                     </label>
                                 </div>
+                                <p class="text-[11px] text-gray-500 leading-snug mt-2">
+                                    Pembayaran bertahap memakai faktor penyesuaian sewa terhadap tarif per tahun: sewa 2 tahun 120%, naik 5% tiap tambahan tahun, hingga 160% untuk sewa 10 tahun (sewa 1 tahun tetap 100%). Pembayaran sekaligus untuk seluruh jangka waktu 100%.
+                                </p>
                                 @error('skema_pembayaran')
                                     <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
                                 @enderror

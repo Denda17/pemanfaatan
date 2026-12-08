@@ -95,6 +95,9 @@
                                 <div>
                                     <dt class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Skema Pembayaran</dt>
                                     <dd class="font-bold text-gray-900">{{ $lease->mekanisme_pembayaran ?? '—' }}</dd>
+                                    @if(($schedule['factor'] ?? 1) > 1)
+                                        <dd class="text-xs text-gray-500" data-field="faktor-penyesuaian">Dibayar per tahun dengan faktor penyesuaian {{ rtrim(rtrim(number_format($schedule['factor'] * 100, 2, ',', '.'), '0'), ',') }}% dari nilai sewa per tahun</dd>
+                                    @endif
                                 </div>
                                 <div>
                                     <dt class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Nomor PKS</dt>

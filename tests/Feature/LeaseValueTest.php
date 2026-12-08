@@ -8,8 +8,10 @@ use App\Models\AssetPemanfaatan;
 use App\Models\AssetUnit;
 use App\Models\Booking;
 use App\Models\BookingDocument;
+use App\Models\BookingPayment;
 use App\Models\BookingRequirement;
 use App\Models\User;
+use App\Services\LeasePaymentSchedule;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Features\SupportTesting\Testable;
@@ -213,5 +215,51 @@ class LeaseValueTest extends TestCase
 
         $this->assertSame(0, $appLease->payments()->count(), 'pembayaran kontrak hasil aplikasi ada di booking_payments');
         $this->assertGreaterThan(0, $legacy->payments()->count());
+    }
+
+    public function test_the_adjustment_factor_follows_the_payment_scheme_and_duration(): void
+    {
+        $expected = [2 => 1.20, 3 => 1.25, 4 => 1.30, 5 => 1.35, 6 => 1.40, 7 => 1.45, 8 => 1.50, 9 => 1.55, 10 => 1.60];
+
+        foreach ($expected as $years => $factor) {
+            $this->assertEquals($factor, Booking::paymentAdjustmentFactor('bertahap', $years), "bertahap {$years} tahun");
+            $this->assertEquals(1.0, Booking::paymentAdjustmentFactor('sekaligus', $years), "sekaligus {$years} tahun");
+        }
+
+        $this->assertEquals(1.0, Booking::paymentAdjustmentFactor('bertahap', 1));
+    }
+
+    public function test_three_year_installments_cost_125_percent_per_year_and_375_million_in_total(): void
+    {
+        $installment = $this->approvedBooking(['skema_pembayaran' => 'bertahap', 'durasi_sewa_tahun' => 3]);
+        $lumpSum = $this->approvedBooking(['skema_pembayaran' => 'sekaligus', 'durasi_sewa_tahun' => 3]);
+
+        $this->assertSame(125000000.0, $installment->installmentAmount(100000000));
+        $this->assertSame(375000000.0, $installment->contractTotalValue(100000000));
+        $this->assertNull($lumpSum->installmentAmount(100000000));
+        $this->assertSame(300000000.0, $lumpSum->contractTotalValue(100000000));
+    }
+
+    public function test_the_installment_booking_form_fills_the_total_with_the_factor_and_the_lease_follows(): void
+    {
+        $booking = $this->approvedBooking(['skema_pembayaran' => 'bertahap', 'durasi_sewa_tahun' => 3]);
+
+        $this->edit($booking)
+            ->fillForm(['nilai_sewa_tahunan' => 100000000])
+            ->assertFormSet(['total_nilai_sewa' => 375000000.0]);
+
+        // Skema bertahap: Termin 1 harus sudah lunas sebelum PKS ditandatangani.
+        BookingPayment::create(['booking_id' => $booking->id, 'termin_ke' => 1, 'tahun_ke' => 'Tahun ke-1', 'nominal_kewajiban' => 125000000, 'status_pembayaran' => 'lunas']);
+
+        $this->edit($booking)->fillForm(['status' => 'contract_signed', 'nilai_sewa_tahunan' => 100000000])->call('save');
+
+        $lease = $booking->fresh()->contract;
+        $this->assertEquals(100000000, $lease->besaran_sewa_tahunan);
+        $this->assertEquals(375000000, $lease->total_sewa);
+
+        $schedule = app(LeasePaymentSchedule::class)->for($lease->fresh(['booking.payments']));
+        $this->assertEquals(1.25, $schedule['factor']);
+        $this->assertSame(125000000.0, $schedule['rows'][0]['nominal']);
+        $this->assertNull($schedule['note']);
     }
 }

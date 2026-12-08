@@ -318,9 +318,29 @@ class BookingResource extends Resource
                                             ->live(onBlur: true)
                                             ->disabled(fn (?Booking $record): bool => $record?->status === 'contract_signed')
                                             ->afterStateUpdated(function (Forms\Set $set, Forms\Get $get, mixed $state, ?Booking $record): void {
-                                                $set('total_nilai_sewa', filled($state) ? round((float) $state * max(1, (int) $record?->durasi_sewa_tahun), 2) : null);
+                                                $set('total_nilai_sewa', filled($state) && $record ? $record->contractTotalValue((float) $state) : null);
                                             })
                                             ->helperText('Nilai definitif sesuai PKS, bukan estimasi katalog.'),
+
+                                        Forms\Components\Placeholder::make('faktor_penyesuaian_pembayaran')
+                                            ->label('Faktor Penyesuaian Pembayaran')
+                                            ->content(function (Forms\Get $get, ?Booking $record): string {
+                                                if (! $record) {
+                                                    return '-';
+                                                }
+
+                                                $factor = $record->paymentFactor();
+                                                $percent = rtrim(rtrim(number_format($factor * 100, 2, ',', '.'), '0'), ',').'%';
+
+                                                if ($record->skema_pembayaran !== 'bertahap') {
+                                                    return "Dibayar sekaligus: {$percent} (tanpa penyesuaian).";
+                                                }
+
+                                                $annual = filled($get('nilai_sewa_tahunan')) ? (float) $get('nilai_sewa_tahunan') : null;
+                                                $termin = $record->installmentAmount($annual);
+
+                                                return "Dibayar per tahun ({$record->durasi_sewa_tahun} tahun): tarif × {$percent}".($termin !== null ? ' = Rp '.number_format($termin, 0, ',', '.').' per termin.' : '.');
+                                            }),
 
                                         Forms\Components\TextInput::make('total_nilai_sewa')
                                             ->label('Total Nilai Sewa Kontrak (Rp)')
@@ -328,7 +348,7 @@ class BookingResource extends Resource
                                             ->minValue(1)
                                             ->prefix('Rp')
                                             ->disabled(fn (?Booking $record): bool => $record?->status === 'contract_signed')
-                                            ->helperText('Terisi otomatis (per tahun × durasi) dan dapat diubah bila nilai kontrak berbeda.'),
+                                            ->helperText('Terisi otomatis (per tahun × durasi × faktor penyesuaian) dan dapat diubah bila nilai kontrak berbeda.'),
                                     ]),
 
                                 Forms\Components\Section::make('Panel Kendali Verifikator UPTD')

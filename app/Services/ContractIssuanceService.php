@@ -44,7 +44,7 @@ class ContractIssuanceService
                     'kontak_mitra' => $booking->nomor_whatsapp,
                     'jangka_waktu_tahun' => $durasi,
                     'besaran_sewa_tahunan' => $booking->nilai_sewa_tahunan,
-                    'total_sewa' => $booking->total_nilai_sewa ?? round((float) $booking->nilai_sewa_tahunan * $durasi, 2),
+                    'total_sewa' => $booking->total_nilai_sewa ?? $booking->contractTotalValue((float) $booking->nilai_sewa_tahunan),
                     'estimasi_tarif_tahunan_saat_pks' => $booking->estimatedAnnualTariff(),
                     'mekanisme_pembayaran' => $booking->skema_pembayaran === 'bertahap' ? 'Bertahap' : 'Sekaligus',
                     'nomor_kepgub' => $booking->kepgubDocument()?->nomor_dokumen,

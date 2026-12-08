@@ -939,6 +939,63 @@ class Booking extends Model
     }
 
     /**
+     * Faktor penyesuaian sewa bila dibayar per tahun (bertahap), menurut lama sewa dalam tahun.
+     * Pembayaran sekaligus untuk seluruh jangka waktu selalu 100%.
+     *
+     * @var array<int, float>
+     */
+    public const INSTALLMENT_FACTORS = [
+        2 => 1.20,
+        3 => 1.25,
+        4 => 1.30,
+        5 => 1.35,
+        6 => 1.40,
+        7 => 1.45,
+        8 => 1.50,
+        9 => 1.55,
+        10 => 1.60,
+    ];
+
+    /**
+     * Faktor pengali tarif tahunan: 1,00 untuk sekaligus atau sewa 1 tahun, sesuai tabel untuk bertahap.
+     */
+    public static function paymentAdjustmentFactor(?string $scheme, int $years): float
+    {
+        if ($scheme !== 'bertahap' || $years < 2) {
+            return 1.0;
+        }
+
+        return self::INSTALLMENT_FACTORS[min($years, max(array_keys(self::INSTALLMENT_FACTORS)))];
+    }
+
+    public function paymentFactor(): float
+    {
+        return self::paymentAdjustmentFactor($this->skema_pembayaran, max(1, (int) $this->durasi_sewa_tahun));
+    }
+
+    /**
+     * Nilai satu termin tahunan (tarif per tahun × faktor); null bila skema sekaligus atau tarif belum diisi.
+     */
+    public function installmentAmount(?float $annualRate = null): ?float
+    {
+        $annualRate ??= $this->nilai_sewa_tahunan !== null ? (float) $this->nilai_sewa_tahunan : null;
+
+        if ($this->skema_pembayaran !== 'bertahap' || $annualRate === null || $annualRate <= 0) {
+            return null;
+        }
+
+        return round($annualRate * $this->paymentFactor(), 2);
+    }
+
+    /**
+     * Total yang dibayar selama kontrak: tarif per tahun × lama sewa × faktor skema pembayaran.
+     */
+    public function contractTotalValue(float $annualRate): float
+    {
+        return round($annualRate * max(1, (int) $this->durasi_sewa_tahun) * $this->paymentFactor(), 2);
+    }
+
+    /**
      * Estimasi tarif tahunan yang dilihat pemohon saat mengajukan: tarif aset (tunggal) atau jumlah tarif unit terpilih.
      */
     public function estimatedAnnualTariff(): ?float

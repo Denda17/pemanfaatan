@@ -45,7 +45,9 @@ class TerminPaymentsRelationManager extends RelationManager
                 Forms\Components\TextInput::make('nominal_kewajiban')
                     ->label('Nominal Tagihan / Kewajiban (Rp)')
                     ->numeric()
-                    ->prefix('Rp'),
+                    ->prefix('Rp')
+                    ->default(fn (): ?float => $this->getOwnerRecord()->installmentAmount())
+                    ->helperText('Terisi dari nilai sewa PKS × faktor penyesuaian pembayaran bertahap.'),
 
                 Forms\Components\TextInput::make('kode_pembayaran')
                     ->label('Kode Pembayaran / Billing Kasda')
@@ -221,7 +223,7 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->label('Nominal Tagihan (Rp)')
                             ->numeric()
                             ->prefix('Rp')
-                            ->default($record->nominal_kewajiban),
+                            ->default($record->nominal_kewajiban ?? $record->booking?->installmentAmount()),
 
                         Forms\Components\Textarea::make('catatan')
                             ->label('Catatan untuk Penyewa')

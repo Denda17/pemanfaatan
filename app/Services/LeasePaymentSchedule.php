@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AssetPemanfaatan;
+use App\Models\Booking;
 use App\Models\BookingPayment;
 use Illuminate\Support\Carbon;
 
@@ -44,6 +45,8 @@ class LeasePaymentSchedule
             ]]];
         }
 
+        $factor = Booking::paymentAdjustmentFactor($booking->skema_pembayaran, $years);
+        $installment = $annual !== null ? round($annual * $factor, 2) : null;
         $payments = $booking->payments->keyBy('termin_ke');
         $rows = [];
 
@@ -55,19 +58,20 @@ class LeasePaymentSchedule
             $rows[] = [
                 'label' => "Termin {$termin} (Tahun ke-{$termin})",
                 'period' => $this->period($periodStart, 1),
-                'nominal' => $payment?->nominal_kewajiban !== null ? (float) $payment->nominal_kewajiban : $annual,
+                'nominal' => $payment?->nominal_kewajiban !== null ? (float) $payment->nominal_kewajiban : $installment,
                 'status' => $payment?->status_label ?? 'Belum Dibayar',
                 'color' => $payment?->status_color ?? 'gray',
                 'due' => $payment?->tanggal_jatuh_tempo,
             ];
         }
 
-        $mismatch = $annual !== null && $total !== null && abs($annual * $years - $total) > 0.5;
+        $mismatch = $annual !== null && $total !== null && abs($annual * $years * $factor - $total) > 0.5;
 
         return [
             'managed_by_officer' => false,
+            'factor' => $factor,
             'rows' => $rows,
-            'note' => $mismatch ? 'Total kontrak berbeda dari nilai per tahun × durasi; rincian per termin mengikuti PKS.' : null,
+            'note' => $mismatch ? 'Total kontrak berbeda dari nilai per tahun × durasi × faktor penyesuaian; rincian per termin mengikuti PKS.' : null,
         ];
     }
 
