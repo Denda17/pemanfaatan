@@ -234,7 +234,7 @@ class LaporanSewaTest extends TestCase
         $this->assertCount(1, $withoutContact);
         $this->assertSame('LSTEST Masuk', $withoutContact[0]['Penyewa']);
         $this->assertArrayNotHasKey('Kontak Penyewa', $withoutContact[0]);
-        $this->assertSame(50000000.0, $withoutContact[0]['Nilai Sewa per Tahun (Rp)']);
+        $this->assertSame(50000000.0, $withoutContact[0]['Tarif Dasar per Tahun (Rp)']);
         $this->assertSame('Aktif', $withoutContact[0]['Status']);
         $this->assertSame('Impor Excel', $withoutContact[0]['Asal Data']);
 
@@ -243,19 +243,19 @@ class LaporanSewaTest extends TestCase
 
         foreach ([$withoutContact, $withContact] as $rows) {
             $this->assertSame(
-                ['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)'],
-                array_slice(array_keys($rows[0]), -2),
+                ['Tarif Dasar per Tahun (Rp)', 'Bayar per Tahun (Rp)', 'Total Nilai Kontrak (Rp)'],
+                array_slice(array_keys($rows[0]), -3),
             );
         }
     }
 
-    public function test_export_ends_with_a_total_row_summing_the_value_columns(): void
+    public function test_export_ends_with_a_total_row_summing_payment_per_year_and_contract_total(): void
     {
-        $first = $this->lease(['nama_mitra' => 'LSTEST Satu', 'besaran_sewa_tahunan' => 50000000, 'total_sewa' => 100000000]);
-        $second = $this->lease(['nama_mitra' => 'LSTEST Dua', 'besaran_sewa_tahunan' => 30000000, 'total_sewa' => 90000000]);
+        $installment = $this->installmentLease(100000000, 3);
+        $lumpSum = $this->lease(['nama_mitra' => 'LSTEST Sekaligus', 'besaran_sewa_tahunan' => 30000000, 'total_sewa' => 90000000]);
         $exporter = app(LaporanSewaExporter::class);
 
-        $xlsx = $exporter->toXlsx($exporter->rows(AssetPemanfaatan::query()->whereIn('id', [$first->id, $second->id])));
+        $xlsx = $exporter->toXlsx($exporter->rows(AssetPemanfaatan::query()->whereIn('id', [$installment->id, $lumpSum->id])->orderBy('id')));
 
         $path = tempnam(sys_get_temp_dir(), 'lap').'.xlsx';
         file_put_contents($path, $xlsx);
@@ -264,12 +264,50 @@ class LaporanSewaTest extends TestCase
 
         $table = $sheet->toArray();
         $headers = array_flip(array_filter($table[0]));
-        $totalRow = $table[3];
 
         $this->assertCount(4, $table);
-        $this->assertSame('TOTAL', $totalRow[$headers['Estimasi Tarif Saat PKS (Rp)']]);
-        $this->assertEquals(80000000, $sheet->getCell([$headers['Nilai Sewa per Tahun (Rp)'] + 1, 4])->getCalculatedValue());
-        $this->assertEquals(190000000, $sheet->getCell([$headers['Total Nilai Kontrak (Rp)'] + 1, 4])->getCalculatedValue());
+        $this->assertSame('TOTAL', $table[3][$headers['Estimasi Tarif Saat PKS (Rp)']]);
+        // Hanya kontrak bertahap yang punya pembayaran per tahun (100 jt × 125%); sekaligus dikosongkan.
+        $this->assertEquals(125000000, $sheet->getCell([$headers['Bayar per Tahun (Rp)'] + 1, 4])->getCalculatedValue());
+        $this->assertEquals(465000000, $sheet->getCell([$headers['Total Nilai Kontrak (Rp)'] + 1, 4])->getCalculatedValue());
+        $this->assertNull($table[3][$headers['Tarif Dasar per Tahun (Rp)']]);
+    }
+
+    private function installmentLease(float $annualRate, int $years): AssetPemanfaatan
+    {
+        $lease = $this->lease([
+            'nama_mitra' => 'LSTEST Bertahap',
+            'besaran_sewa_tahunan' => $annualRate,
+            'total_sewa' => $annualRate * $years * Booking::paymentAdjustmentFactor('bertahap', $years),
+        ]);
+
+        $booking = Booking::createWithUniqueCode([
+            'asset_id' => $lease->asset_id,
+            'user_id' => User::factory()->create(['role' => 'peminat'])->id,
+            'nama_pemohon' => 'Pemohon Bertahap',
+            'email' => 'bertahap@example.test',
+            'nomor_whatsapp' => '081234567890',
+            'tipe_pemohon' => 'perorangan',
+            'durasi_sewa_tahun' => $years,
+            'skema_pembayaran' => 'bertahap',
+            'status' => 'contract_signed',
+            'tanggal_booking' => now()->subDays(10),
+        ]);
+        $lease->update(['booking_id' => $booking->id]);
+
+        return $lease->fresh(['asset', 'booking']);
+    }
+
+    public function test_pay_per_year_shows_the_adjusted_installment_only_for_installment_contracts(): void
+    {
+        $installment = $this->installmentLease(100000000, 3);
+        $lumpSum = $this->lease(['nama_mitra' => 'LSTEST Sekaligus']);
+
+        $this->assertSame(125000000.0, $installment->bayar_per_tahun);
+        $this->assertNull($lumpSum->bayar_per_tahun);
+
+        $this->page($this->admin())->removeTableFilter('periode')->assertSuccessful()
+            ->assertTableColumnVisible('bayar_per_tahun');
     }
 
     public function test_long_remarks_are_wrapped_in_a_fixed_width_column(): void

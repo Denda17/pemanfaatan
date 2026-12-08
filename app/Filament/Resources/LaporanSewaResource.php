@@ -178,16 +178,24 @@ class LaporanSewaResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('besaran_sewa_tahunan')
-                    ->label('Nilai Sewa / Tahun')
+                    ->label('Tarif Dasar / Tahun (100%)')
                     ->visible(fn (): bool => static::canSeeValues())
                     ->formatStateUsing(fn ($state): string => static::rupiah($state))
                     ->alignEnd()
                     ->sortable()
                     ->extraHeaderAttributes(['style' => 'min-width: 9rem'])
-                    ->summarize([
-                        Tables\Columns\Summarizers\Sum::make()->label('Total per tahun')->formatStateUsing(fn ($state): string => static::rupiah($state)),
+                    ->summarize(
                         Tables\Columns\Summarizers\Count::make()->label('Kontrak tanpa nilai')->query(fn (\Illuminate\Database\Query\Builder $query) => $query->whereNull('besaran_sewa_tahunan')),
-                    ]),
+                    ),
+
+                Tables\Columns\TextColumn::make('bayar_per_tahun')
+                    ->label('Bayar / Tahun')
+                    ->state(fn (AssetPemanfaatan $record): ?float => $record->bayar_per_tahun)
+                    ->visible(fn (): bool => static::canSeeValues())
+                    ->formatStateUsing(fn ($state): string => static::rupiah($state))
+                    ->alignEnd()
+                    ->tooltip('Hanya untuk pembayaran bertahap: tarif dasar × faktor penyesuaian.')
+                    ->extraHeaderAttributes(['style' => 'min-width: 9rem']),
 
                 Tables\Columns\TextColumn::make('total_sewa')
                     ->label('Total Nilai Kontrak')

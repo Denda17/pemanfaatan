@@ -126,6 +126,19 @@ class AssetPemanfaatan extends Model
         return $whole > 0 ? $whole : null;
     }
 
+    /**
+     * Nilai yang dibayar tiap tahun pada skema bertahap (tarif dasar × faktor penyesuaian).
+     * Kosong untuk pembayaran sekaligus, kontrak impor tanpa permohonan, atau tarif yang belum diisi.
+     */
+    public function getBayarPerTahunAttribute(): ?float
+    {
+        if ($this->besaran_sewa_tahunan === null) {
+            return null;
+        }
+
+        return $this->booking?->installmentAmount((float) $this->besaran_sewa_tahunan);
+    }
+
     public function getStatusLaporanAttribute(): string
     {
         if (in_array($this->kategori_status, ['dalam_proses', 'berakhir'], true)) {

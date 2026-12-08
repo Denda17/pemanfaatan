@@ -26,7 +26,7 @@ class LaporanSewaExporter
 
     private const AREA_COLUMNS = ['Luas Tanah (m²)', 'Luas Bangunan (m²)', 'Luas Disewa (m²)'];
 
-    private const MONEY_COLUMNS = ['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)', 'Estimasi Tarif Saat PKS (Rp)'];
+    private const MONEY_COLUMNS = ['Tarif Dasar per Tahun (Rp)', 'Bayar per Tahun (Rp)', 'Total Nilai Kontrak (Rp)', 'Estimasi Tarif Saat PKS (Rp)'];
 
     /**
      * @param  Builder<AssetPemanfaatan>  $query
@@ -67,7 +67,8 @@ class LaporanSewaExporter
                 $row['Luas Bangunan (m²)'] = $this->area($lease->asset?->luas_bangunan);
                 $row['Luas Disewa (m²)'] = $this->area($lease->luas_disewa);
                 $row['Estimasi Tarif Saat PKS (Rp)'] = $lease->estimasi_tarif_tahunan_saat_pks !== null ? (float) $lease->estimasi_tarif_tahunan_saat_pks : null;
-                $row['Nilai Sewa per Tahun (Rp)'] = $lease->besaran_sewa_tahunan !== null ? (float) $lease->besaran_sewa_tahunan : null;
+                $row['Tarif Dasar per Tahun (Rp)'] = $lease->besaran_sewa_tahunan !== null ? (float) $lease->besaran_sewa_tahunan : null;
+                $row['Bayar per Tahun (Rp)'] = $lease->bayar_per_tahun;
                 $row['Total Nilai Kontrak (Rp)'] = $lease->total_sewa !== null ? (float) $lease->total_sewa : null;
 
                 return $row;
@@ -149,7 +150,7 @@ class LaporanSewaExporter
     }
 
     /**
-     * Baris TOTAL di bawah data: jumlah nilai sewa per tahun dan total nilai kontrak (rumus SUM agar tetap hidup di Excel).
+     * Baris TOTAL di bawah data: jumlah pembayaran per tahun (skema bertahap) dan total nilai kontrak (rumus SUM agar tetap hidup di Excel).
      *
      * @param  array<int, string>  $headers
      */
@@ -159,14 +160,14 @@ class LaporanSewaExporter
         $firstRow = 2;
         $lastRow = $dataRowCount + 1;
 
-        // Label di kolom tepat sebelum kolom nilai pertama, supaya terbaca "TOTAL | jumlah | jumlah".
-        $firstValueCol = array_search('Nilai Sewa per Tahun (Rp)', $headers, true);
-        $labelCol = $firstValueCol === false || $firstValueCol === 0 ? 0 : $firstValueCol - 1;
+        // Label tepat di bawah kolom Estimasi Tarif Saat PKS (permintaan pengguna), lalu jumlah di kolom nilai.
+        $labelCol = array_search('Estimasi Tarif Saat PKS (Rp)', $headers, true);
+        $labelCol = $labelCol === false ? 0 : $labelCol;
         $sheet->setCellValueExplicit([$labelCol + 1, $totalRow], 'TOTAL', DataType::TYPE_STRING);
         $sheet->getStyle([$labelCol + 1, $totalRow])->getFont()->setBold(true);
         $sheet->getStyle([$labelCol + 1, $totalRow])->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
 
-        foreach (['Nilai Sewa per Tahun (Rp)', 'Total Nilai Kontrak (Rp)'] as $header) {
+        foreach (['Bayar per Tahun (Rp)', 'Total Nilai Kontrak (Rp)'] as $header) {
             $col = array_search($header, $headers, true);
 
             if ($col === false) {
