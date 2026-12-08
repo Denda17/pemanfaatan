@@ -262,4 +262,15 @@ class LeaseValueTest extends TestCase
         $this->assertSame(125000000.0, $schedule['rows'][0]['nominal']);
         $this->assertNull($schedule['note']);
     }
+
+    public function test_the_catalog_page_explains_and_simulates_the_installment_factor(): void
+    {
+        $asset = Asset::factory()->create(['estimasi_tarif_tahunan' => 100000000]);
+
+        $this->actingAs($this->applicant)->get(route('catalog.show', $asset->slug))
+            ->assertOk()
+            ->assertSee('hasil-bertahap-box', false)
+            ->assertSee('sewa 2 tahun 120%')
+            ->assertSee('"3":1.25', false);
+    }
 }

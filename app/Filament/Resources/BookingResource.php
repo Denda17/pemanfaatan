@@ -311,7 +311,7 @@ class BookingResource extends Resource
                                                 : 'Belum ditetapkan pada aset'),
 
                                         Forms\Components\TextInput::make('nilai_sewa_tahunan')
-                                            ->label('Nilai Sewa per Tahun (Rp)')
+                                            ->label('Tarif Sewa per Tahun (Rp) — dasar 100%')
                                             ->numeric()
                                             ->minValue(1)
                                             ->prefix('Rp')
@@ -320,7 +320,7 @@ class BookingResource extends Resource
                                             ->afterStateUpdated(function (Forms\Set $set, Forms\Get $get, mixed $state, ?Booking $record): void {
                                                 $set('total_nilai_sewa', filled($state) && $record ? $record->contractTotalValue((float) $state) : null);
                                             })
-                                            ->helperText('Nilai definitif sesuai PKS, bukan estimasi katalog.'),
+                                            ->helperText('Isi tarif dasar per tahun (100%), bukan nilai yang sudah dikali faktor. Untuk pembayaran bertahap, sistem mengalikan faktor penyesuaian otomatis.'),
 
                                         Forms\Components\Placeholder::make('faktor_penyesuaian_pembayaran')
                                             ->label('Faktor Penyesuaian Pembayaran')

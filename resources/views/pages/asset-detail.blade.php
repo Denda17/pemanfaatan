@@ -637,6 +637,19 @@
                                 <span id="hasil-total-sewa" class="text-base sm:text-lg font-black text-emerald-900 tracking-tight">Rp 0</span>
                             </div>
                         </div>
+                        <div id="hasil-bertahap-box" class="hidden pt-1.5 border-t border-emerald-200/60 space-y-1 text-[11px]">
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-500 font-medium">Bila dibayar bertahap (<span id="hasil-bertahap-faktor">120%</span>):</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-500 font-medium">Per tahun</span>
+                                <span id="hasil-bertahap-pertahun" class="font-bold text-gray-800">Rp 0</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-500 font-medium">Total seluruh masa sewa</span>
+                                <span id="hasil-bertahap-total" class="font-bold text-gray-800">Rp 0</span>
+                            </div>
+                        </div>
                         <div id="simulasi-warning-proposal" class="hidden pt-1.5 border-t border-emerald-200/60 text-[10.5px] text-amber-800 font-semibold flex items-center gap-1.5">
                             <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                             <span>Durasi > 5 tahun wajib melengkapi Proposal Bisnis</span>
@@ -923,7 +936,7 @@
                                         </div>
                                     </label>
                                 </div>
-                                <p class="text-[11px] text-gray-500 leading-snug mt-2">
+                                <p class="text-[11px] text-gray-500 leading-tight mt-2">
                                     Pembayaran bertahap memakai faktor penyesuaian sewa terhadap tarif per tahun: sewa 2 tahun 120%, naik 5% tiap tambahan tahun, hingga 160% untuk sewa 10 tahun (sewa 1 tahun tetap 100%). Pembayaran sekaligus untuk seluruh jangka waktu 100%.
                                 </p>
                                 @error('skema_pembayaran')
@@ -1060,6 +1073,13 @@
 
         let selectedTahun = 1;
 
+        // Faktor penyesuaian sewa untuk pembayaran bertahap (per tahun), menurut lama sewa.
+        const faktorBertahap = @json(\App\Models\Booking::INSTALLMENT_FACTORS);
+        const bertahapBox = document.getElementById('hasil-bertahap-box');
+        const bertahapFaktor = document.getElementById('hasil-bertahap-faktor');
+        const bertahapPerTahun = document.getElementById('hasil-bertahap-pertahun');
+        const bertahapTotal = document.getElementById('hasil-bertahap-total');
+
         function formatRupiah(number) {
             return new Intl.NumberFormat('id-ID', {
                 style: 'currency',
@@ -1100,6 +1120,18 @@
 
             if (hasilDurasiLabel) {
                 hasilDurasiLabel.textContent = `Total untuk ${selectedTahun} Tahun`;
+            }
+
+            if (bertahapBox) {
+                const faktor = faktorBertahap[selectedTahun];
+                if (faktor && basePerYear > 0) {
+                    bertahapBox.classList.remove('hidden');
+                    bertahapFaktor.textContent = `${Math.round(faktor * 100)}%`;
+                    bertahapPerTahun.textContent = formatRupiah(basePerYear * faktor);
+                    bertahapTotal.textContent = formatRupiah(basePerYear * faktor * selectedTahun);
+                } else {
+                    bertahapBox.classList.add('hidden');
+                }
             }
 
             if (simulasiWarningProposal) {
