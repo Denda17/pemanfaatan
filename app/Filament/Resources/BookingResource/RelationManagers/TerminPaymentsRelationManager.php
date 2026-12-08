@@ -7,16 +7,46 @@ use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Facades\FilamentView;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Filament\Tables\View\TablesRenderHook;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 
 class TerminPaymentsRelationManager extends RelationManager
 {
     protected static string $relationship = 'payments';
 
     protected static ?string $modelLabel = 'Setoran Termin Kasda';
+
+    /**
+     * Tabel setoran lebar (banyak kolom): font dikecilkan dan tabel bisa digeser ke samping.
+     * Penanda hanya dimuat oleh komponen ini sehingga tabel lain tidak terpengaruh.
+     */
+    public function boot(): void
+    {
+        FilamentView::registerRenderHook(
+            TablesRenderHook::HEADER_BEFORE,
+            fn (): HtmlString => new HtmlString(<<<'HTML'
+                <span class="termin-kasda-marker" hidden></span>
+                <style>
+                    .fi-ta:has(.termin-kasda-marker), .fi-ta:has(.termin-kasda-marker) .fi-ta-ctn { min-width: 0; max-width: 100%; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-content { overflow-x: auto !important; max-width: 100%; scrollbar-width: auto; scrollbar-color: #9ca3af #f3f4f6; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-content::-webkit-scrollbar { height: 14px; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-content::-webkit-scrollbar-track { background: #f3f4f6; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-content::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 7px; border: 3px solid #f3f4f6; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell { padding: .5rem .5rem; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell-label { font-size: .6875rem; line-height: 1rem; white-space: normal; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-cell > * { padding-left: .5rem; padding-right: .5rem; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-text-item-label { font-size: .75rem; line-height: 1.1rem; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-text .text-sm { font-size: .6875rem; line-height: 1rem; }
+                </style>
+                HTML),
+            scopes: static::class,
+        );
+    }
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
