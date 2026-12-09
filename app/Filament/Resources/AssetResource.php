@@ -181,6 +181,11 @@ class AssetResource extends Resource
                                     ->prefix('Rp')
                                     ->helperText('Estimasi nilai wajar sewa sesuai formula Permendagri 7/2024'),
 
+                                Forms\Components\Toggle::make('tampilkan_harga')
+                                    ->label('Tampilkan Harga ke Publik')
+                                    ->default(true)
+                                    ->helperText('Bila OFF, estimasi tarif (termasuk tarif per unit dan simulasi) tidak tampil di beranda, katalog, dan halaman detail. Data harga tetap tersimpan dan dipakai internal. Nyalakan hanya bila tarif sudah melalui negosiasi dan disepakati.'),
+
                                 Forms\Components\TextInput::make('peruntukan')
                                     ->label('Rekomendasi Peruntukan')
                                     ->placeholder('Contoh: Komersial / Ruko / Kafe / Tower BTS / Lahan Parkir'),
@@ -309,6 +314,11 @@ class AssetResource extends Resource
                     ->label('Tarif / Thn')
                     ->money('IDR', locale: 'id')
                     ->sortable(),
+
+                Tables\Columns\IconColumn::make('tampilkan_harga')
+                    ->label('Harga Publik')
+                    ->boolean()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('bentuk_objek')
                     ->label('Bentuk')

@@ -234,8 +234,11 @@
                         <div>
                             <span class="text-[10px] text-gray-200 uppercase tracking-wider font-bold block">Estimasi Tarif Sewa</span>
                             <div class="text-base font-extrabold text-white">
-                                @if($asset->estimasi_tarif_tahunan)
+                                @if(! $asset->tampilkan_harga)
+                                    <span class="text-sm font-semibold text-amber-200">Tarif: hubungi UPTD</span>
+                                @elseif($asset->estimasi_tarif_tahunan)
                                     Rp {{ number_format($asset->estimasi_tarif_tahunan, 0, ',', '.') }} <span class="text-xs font-normal text-gray-200">/ thn</span>
+                                    <span class="block text-[10px] font-normal text-gray-200">Estimasi, dapat dinegosiasi</span>
                                 @else
                                     <span class="text-sm font-semibold text-amber-200">Sesuai Penilaian Resmi</span>
                                 @endif

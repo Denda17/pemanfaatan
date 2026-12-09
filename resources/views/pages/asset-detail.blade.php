@@ -211,6 +211,9 @@
                             <h2 class="text-lg sm:text-xl font-extrabold text-gray-900 tracking-tight">
                                 Pilihan Unit Ruko Komersial & Denah Tapak
                             </h2>
+                            @if($asset->tampilkan_harga)
+                                <p class="text-[11px] text-gray-400 mt-1">Tarif per unit: Estimasi, dapat dinegosiasi</p>
+                            @endif
                             <p class="text-xs text-gray-500 mt-1">
                                 Klik salah satu unit ruko pada denah atau daftar di bawah untuk <strong>melihat foto spesifik unit tersebut</strong> dan mengisi permohonan minat sewa (bisa sewa gandeng / lebih dari 1 unit).
                             </p>
@@ -328,7 +331,7 @@
                                 data-unit-blok="{{ $unit->blok }}"
                                 data-unit-zona="{{ $unit->kategori_zona }}"
                                 data-unit-label="{{ $unit->kategori_label }}"
-                                data-unit-tarif="{{ (float) $unit->tarif_tahunan }}"
+                                @if($asset->tampilkan_harga) data-unit-tarif="{{ (float) $unit->tarif_tahunan }}" @endif
                                 data-unit-status="{{ $unit->status_ketersediaan }}"
                                 data-unit-available="{{ $isAvailable ? '1' : '0' }}"
                                 data-unit-booking-open="{{ $isBookingOpen ? '1' : '0' }}"
@@ -387,7 +390,11 @@
                                     <div class="flex items-baseline justify-between gap-1">
                                         <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Estimasi Tarif Sewa</span>
                                         <span class="text-xs font-black text-emerald-700 tracking-tight">
-                                            Rp {{ number_format($unit->tarif_tahunan, 0, ',', '.') }}<span class="text-[10px] font-normal text-gray-400">/thn</span>
+                                            @if($asset->tampilkan_harga)
+                                                Rp {{ number_format($unit->tarif_tahunan, 0, ',', '.') }}<span class="text-[10px] font-normal text-gray-400">/thn</span>
+                                            @else
+                                                Tarif: hubungi UPTD
+                                            @endif
                                         </span>
                                     </div>
 
@@ -547,22 +554,33 @@
                         <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/30">Indikatif</span>
                     </div>
 
+                    @if(! $asset->tampilkan_harga)
+                        <div class="text-sm font-bold mt-1 text-white leading-relaxed">
+                            Tarif ditetapkan UPTD setelah penilaian dan negosiasi
+                        </div>
+                        <a href="https://wa.me/6281234567890?text=Halo%20Admin%20UPTD%20Pemanfaatan%20Aset%20Jabar,%20saya%20ingin%20menanyakan%20tarif%20sewa%20{{ rawurlencode($asset->nama_objek) }}" target="_blank" rel="noopener noreferrer" class="inline-block mt-3 px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/30 text-white font-extrabold text-xs transition">
+                            Tanya UPTD via WhatsApp
+                        </a>
+                    @else
                     <div class="text-2xl sm:text-3xl font-black mt-1 tracking-tight text-white">
                         @if($asset->estimasi_tarif_tahunan)
                             Rp {{ number_format($asset->estimasi_tarif_tahunan, 0, ',', '.') }}
                             <span class="text-xs font-normal text-emerald-100 block sm:inline mt-0.5 sm:mt-0">/ Tahun</span>
+                            <span class="text-xs font-normal text-emerald-100 block mt-1">Estimasi, dapat dinegosiasi</span>
                         @else
                             Penetapan Nilai Wajar
                             <span class="text-xs font-normal text-emerald-100 block mt-1">Berdasarkan Keputusan Gubernur / KJPP</span>
                         @endif
                     </div>
+                    @endif
 
                     <p class="text-[11px] text-emerald-100/90 mt-3 leading-relaxed border-t border-white/20 pt-3 font-medium">
                         *Nilai sewa definitif ditetapkan dalam Keputusan Gubernur dan Perjanjian Sewa (PKS) berdasarkan formula Permendagri No. 7 Tahun 2024.
                     </p>
                 </div>
 
-                <!-- Kalkulator & Simulasi Tarif Sewa Permendagri No. 7/2024 -->
+                <!-- Kalkulator & Simulasi Tarif Sewa Permendagri No. 7/2024 (disembunyikan bila harga tidak ditampilkan) -->
+                @if($asset->tampilkan_harga)
                 <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-md shadow-emerald-950/5 border border-emerald-500/25 relative overflow-hidden">
                     <div class="absolute -top-8 -right-8 w-28 h-28 bg-emerald-100/60 rounded-full blur-xl pointer-events-none"></div>
 
@@ -656,6 +674,8 @@
                         </div>
                     </div>
 
+                    <p class="text-[10px] text-gray-400 mb-3 leading-snug">Simulasi berdasarkan estimasi; tarif akhir ditetapkan setelah penilaian dan negosiasi.</p>
+
                     <!-- Tombol Autofill ke Form Booking -->
                     @if($asset->status_ketersediaan === 'tersewa')
                         <button type="button" disabled class="w-full py-2.5 px-3 rounded-xl bg-gray-100 text-gray-400 font-extrabold text-xs border border-gray-200 cursor-not-allowed flex items-center justify-center gap-1.5 opacity-75" title="Aset sedang dalam masa sewa aktif">
@@ -669,6 +689,8 @@
                         </button>
                     @endif
                 </div>
+
+                @endif
 
                 <!-- Booking Form Card (Clean White Behance Studio Card) -->
                 <div id="form-booking" class="bg-white rounded-3xl p-6 sm:p-7 shadow-lg shadow-gray-200/60 border border-gray-200/90">
@@ -766,10 +788,12 @@
                                     <div id="selected-units-inputs"></div>
 
                                     <!-- Total Price Summary for selected units -->
+                                    @if($asset->tampilkan_harga)
                                     <div id="selected-units-summary" class="hidden pt-2.5 border-t border-emerald-200 text-xs flex items-center justify-between font-bold">
                                         <span class="text-gray-600">Total Estimasi Tarif Sewa:</span>
                                         <span id="selected-units-total-price" class="text-sm font-black text-emerald-800">Rp 0</span>
                                     </div>
+                                    @endif
                                 </div>
                                 @error('selected_units')
                                     <p class="text-[11px] text-rose-500 -mt-2">{{ $message }}</p>
@@ -1007,7 +1031,7 @@
                                         <h4 class="text-xs font-extrabold text-gray-900 group-hover:text-emerald-700 truncate">{{ $rel->nama_objek }}</h4>
                                         <p class="text-[11px] text-gray-500 truncate font-medium">{{ $rel->kabupaten_kota }}</p>
                                         <span class="text-[11px] font-extrabold text-emerald-700">
-                                            {{ $rel->estimasi_tarif_tahunan ? 'Rp ' . number_format($rel->estimasi_tarif_tahunan, 0, ',', '.') : 'Tersedia' }}
+                                            {{ $rel->tampilkan_harga && $rel->estimasi_tarif_tahunan ? 'Rp ' . number_format($rel->estimasi_tarif_tahunan, 0, ',', '.') : 'Tersedia' }}
                                         </span>
                                     </div>
                                 </a>
@@ -1287,6 +1311,7 @@
             const masterGalleryUrls = @json($asset->gallery_urls);
             const masterMainImgUrl = @json($asset->thumbnail_url);
             const assetUnitsData = @json($asset->units->keyBy('id'));
+            const showUnitPrice = @json((bool) $asset->tampilkan_harga);
             
             const unitCards = document.querySelectorAll('.unit-card');
             const unitSearchInput = document.getElementById('unit-search-input');
@@ -1604,7 +1629,7 @@
                                 </div>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
-                                <span class="font-extrabold text-emerald-800">${formatRupiah(price)}</span>
+                                ${showUnitPrice ? `<span class="font-extrabold text-emerald-800">${formatRupiah(price)}</span>` : ''}
                                 <button type="button" class="btn-remove-unit text-gray-400 hover:text-rose-600 transition p-1 cursor-pointer" data-unit-id="${id}" title="Hapus unit ini">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
                                 </button>

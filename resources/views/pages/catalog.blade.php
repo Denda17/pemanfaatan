@@ -275,8 +275,11 @@
                         <div class="absolute bottom-3 inset-x-3 z-10 text-white">
                             <span class="text-[9px] text-gray-200 uppercase font-bold tracking-wider block">Estimasi Tarif Sewa</span>
                             <div class="text-sm font-extrabold truncate text-white">
-                                @if($asset->estimasi_tarif_tahunan)
+                                @if(! $asset->tampilkan_harga)
+                                    <span class="text-xs font-semibold text-amber-200">Tarif: hubungi UPTD</span>
+                                @elseif($asset->estimasi_tarif_tahunan)
                                     Rp {{ number_format($asset->estimasi_tarif_tahunan, 0, ',', '.') }} <span class="text-[10px] font-normal text-gray-200">/ thn</span>
+                                    <span class="block text-[10px] font-normal text-gray-200">Estimasi, dapat dinegosiasi</span>
                                 @else
                                     <span class="text-xs font-semibold text-amber-200">Sesuai Penilaian Resmi</span>
                                 @endif
@@ -486,6 +489,7 @@
                                     <div>
                                         <span class="text-gray-400 block font-bold uppercase">Estimasi Tarif Sewa:</span>
                                         <span class="font-extrabold text-emerald-700">${item.estimasi_tarif || item.tarif || 'Penilaian Resmi'}</span>
+                                        ${item.tarif_catatan ? `<span class="block text-gray-400 font-normal normal-case">${item.tarif_catatan}</span>` : ''}
                                     </div>
                                 </div>
 
@@ -540,6 +544,7 @@
                                     <div>
                                         <span class="text-gray-400 block font-bold uppercase">Estimasi Tarif Sewa:</span>
                                         <span class="font-extrabold text-emerald-700">${item.estimasi_tarif || item.tarif || 'Penilaian Resmi'}</span>
+                                        ${item.tarif_catatan ? `<span class="block text-gray-400 font-normal normal-case">${item.tarif_catatan}</span>` : ''}
                                     </div>
                                 </div>
 

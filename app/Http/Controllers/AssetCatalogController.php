@@ -48,8 +48,8 @@ class AssetCatalogController extends Controller
         // Sorting
         $sort = $request->get('sort', 'terbaru');
         match ($sort) {
-            'tarif_terendah' => $query->orderBy('estimasi_tarif_tahunan', 'asc'),
-            'tarif_tertinggi' => $query->orderBy('estimasi_tarif_tahunan', 'desc'),
+            'tarif_terendah' => $query->orderByRaw('CASE WHEN tampilkan_harga THEN estimasi_tarif_tahunan END ASC'),
+            'tarif_tertinggi' => $query->orderByRaw('CASE WHEN tampilkan_harga THEN estimasi_tarif_tahunan END DESC'),
             'luas_terbesar' => $query->orderBy('luas_tanah', 'desc'),
             'luas_terkecil' => $query->orderBy('luas_tanah', 'asc'),
             default => $query->latest('created_at'),
@@ -70,7 +70,7 @@ class AssetCatalogController extends Controller
             $mapQuery->where('status_ketersediaan', $request->status);
         }
 
-        $mapAssets = $mapQuery->get(['id', 'nama_objek', 'slug', 'kabupaten_kota', 'bentuk_objek', 'luas_tanah', 'luas_bangunan', 'status_ketersediaan', 'booking_deadline_at', 'estimasi_tarif_tahunan', 'latitude', 'longitude'])
+        $mapAssets = $mapQuery->get(['id', 'nama_objek', 'slug', 'kabupaten_kota', 'bentuk_objek', 'luas_tanah', 'luas_bangunan', 'status_ketersediaan', 'booking_deadline_at', 'estimasi_tarif_tahunan', 'tampilkan_harga', 'latitude', 'longitude'])
             ->map(function ($item) {
                 $isBookingOpen = $item->isBookingOpen();
                 $isAdministrative = $item->isAdministrativeProcess();
@@ -82,6 +82,12 @@ class AssetCatalogController extends Controller
                     $item->status_ketersediaan === 'proses_booking' => 'Minat Ditutup (Verifikasi)',
                     $item->status_ketersediaan === 'tersewa' => 'Tersewa Aktif',
                     default => ucfirst($item->status_ketersediaan),
+                };
+
+                $tarifLabel = match (true) {
+                    ! $item->tampilkan_harga => 'Tarif: hubungi UPTD',
+                    (bool) $item->estimasi_tarif_tahunan => 'Rp '.number_format($item->estimasi_tarif_tahunan, 0, ',', '.').' / thn',
+                    default => 'Sesuai Penilaian Resmi',
                 };
 
                 return [
@@ -96,8 +102,9 @@ class AssetCatalogController extends Controller
                     'luas_tanah' => $item->luas_tanah ? number_format($item->luas_tanah, 0, ',', '.').' m²' : '-',
                     'luas_bangunan' => $item->luas_bangunan ? number_format($item->luas_bangunan, 0, ',', '.').' m²' : '-',
                     'luas' => $item->luas_tanah ? number_format($item->luas_tanah, 0, ',', '.').' m²' : '-',
-                    'estimasi_tarif' => $item->estimasi_tarif_tahunan ? 'Rp '.number_format($item->estimasi_tarif_tahunan, 0, ',', '.').' / thn' : 'Sesuai Penilaian Resmi',
-                    'tarif' => $item->estimasi_tarif_tahunan ? 'Rp '.number_format($item->estimasi_tarif_tahunan, 0, ',', '.').' / thn' : 'Sesuai Penilaian Resmi',
+                    'estimasi_tarif' => $tarifLabel,
+                    'tarif' => $tarifLabel,
+                    'tarif_catatan' => $item->tampilkan_harga && $item->estimasi_tarif_tahunan ? 'Estimasi, dapat dinegosiasi' : null,
                     'status_ketersediaan' => $item->status_ketersediaan,
                     'status' => $item->status_ketersediaan,
                     'status_label' => $statusLabel,
@@ -142,6 +149,10 @@ class AssetCatalogController extends Controller
         $asset = Asset::where('slug', $slug)
             ->with(['pemanfaatanAktif', 'units'])
             ->firstOrFail();
+
+        if (! $asset->tampilkan_harga) {
+            $asset->units->each->makeHidden(['tarif_tahunan', 'formatted_tarif', 'asset']);
+        }
 
         $userBooking = null;
         if (Auth::check()) {
