@@ -361,7 +361,7 @@ class TerminPaymentsRelationManager extends RelationManager
 
                         Notification::make()
                             ->title('Surat Pemberitahuan Pembayaran Diunggah')
-                            ->body('Surat Pemberitahuan Pembayaran (Kode Billing) ('.static::terminLabel($record).') telah tersedia untuk penyewa.')
+                            ->body('Surat Pemberitahuan Pembayaran (Kode Billing) untuk '.static::terminLabel($record).' telah tersedia untuk penyewa.')
                             ->success()
                             ->send();
                     }),
