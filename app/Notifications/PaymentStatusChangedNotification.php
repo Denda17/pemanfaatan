@@ -43,10 +43,16 @@ class PaymentStatusChangedNotification extends Notification implements ShouldQue
             default => "Status pembayaran {$termin} diperbarui: {$this->paymentStatusLabel}.",
         };
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject("Pembayaran {$termin} - {$this->paymentStatusLabel}")
             ->greeting("Yth. {$booking->nama_pemohon},")
-            ->line($line)
+            ->line($line);
+
+        if ($this->paymentStatus === 'ditolak' && filled($this->payment->catatan)) {
+            $mail->line("Catatan petugas: {$this->payment->catatan}");
+        }
+
+        return $mail
             ->line("Kode permohonan: **{$booking->kode_booking}**")
             ->action('Lihat Status Pembayaran', route('booking.status', $booking->kode_booking));
     }

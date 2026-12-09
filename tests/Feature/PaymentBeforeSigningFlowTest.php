@@ -12,6 +12,7 @@ use App\Models\BookingDocument;
 use App\Models\BookingPayment;
 use App\Models\BookingRequirement;
 use App\Models\User;
+use App\Notifications\PaymentStatusChangedNotification;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -211,6 +212,47 @@ class PaymentBeforeSigningFlowTest extends TestCase
         $this->addPks($booking);
         $this->sign($booking);
         $this->assertSame('contract_signed', $booking->fresh()->status);
+    }
+
+    public function test_admin_can_reject_a_payment_proof_with_a_note_and_the_applicant_can_resubmit(): void
+    {
+        $booking = $this->approvedBooking('sekaligus');
+        $this->requestCode($booking);
+        $payment = $this->issueCode($booking);
+        $this->uploadProof($booking)->assertSessionHasNoErrors();
+        $payment = $payment->fresh();
+
+        $manager = fn () => Livewire::actingAs($this->admin())
+            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class]);
+
+        $manager()->callTableAction('tolak_bukti', $payment, data: ['catatan' => ''])->assertHasTableActionErrors(['catatan' => 'required']);
+        $this->assertSame('pending_verifikasi', $payment->fresh()->status_pembayaran);
+
+        $manager()->callTableAction('tolak_bukti', $payment, data: ['catatan' => 'Bukti setor tidak terbaca, unggah ulang.'])->assertHasNoTableActionErrors();
+
+        $payment = $payment->fresh();
+        $this->assertSame('ditolak', $payment->status_pembayaran);
+        $this->assertSame('Bukti setor tidak terbaca, unggah ulang.', $payment->catatan);
+        $this->assertFalse($booking->fresh()->isFirstPaymentSettled());
+
+        $manager()->assertTableActionHidden('verifikasi_lunas', $payment)->assertTableActionHidden('tolak_bukti', $payment);
+
+        $mail = (new PaymentStatusChangedNotification($payment))->toMail($booking);
+        $this->assertContains('Catatan petugas: Bukti setor tidak terbaca, unggah ulang.', $mail->introLines);
+
+        $this->actingAs($this->applicant)
+            ->get(route('booking.status', $booking->kode_booking))
+            ->assertOk()
+            ->assertSee('Perlu Perbaikan / Ditolak')
+            ->assertSee('Bukti setor tidak terbaca, unggah ulang.')
+            ->assertSee('Unggah Ulang Bukti Setor');
+
+        $this->uploadProof($booking)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $payment = $payment->fresh();
+        $this->assertSame('pending_verifikasi', $payment->status_pembayaran);
+        $this->assertNull($payment->catatan);
+
+        $manager()->assertTableActionVisible('verifikasi_lunas', $payment)->assertTableActionVisible('tolak_bukti', $payment);
     }
 
     public function test_termin_one_billing_code_cannot_be_requested_before_the_kepgub_is_approved(): void

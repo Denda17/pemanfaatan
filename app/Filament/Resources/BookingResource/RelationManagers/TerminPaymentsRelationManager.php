@@ -380,7 +380,7 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Konfirmasi Pengesahan Setoran Kasda')
                     ->modalDescription('Pastikan dana setoran sewa ini telah benar-benar masuk dan terkonfirmasi pada mutasi Rekening Kas Umum Daerah (RKUD) Bank BJB.')
-                    ->visible(fn (BookingPayment $record) => $record->status_pembayaran !== 'lunas' && ! empty($record->file_path))
+                    ->visible(fn (BookingPayment $record) => ! in_array($record->status_pembayaran, ['lunas', 'ditolak'], true) && ! empty($record->file_path))
                     ->fillForm(fn (BookingPayment $record): array => [
                         'nominal_disetor' => $record->nominal_disetor ?? static::expectedAmount($record),
                     ])
@@ -433,6 +433,36 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->title($differs ? 'Setoran Disahkan dengan Selisih' : 'Setoran Kasda Disahkan')
                             ->body(static::terminLabel($record).' disahkan lunas'.($differs ? ' dengan catatan selisih nominal.' : '.'))
                             ->color($differs ? 'warning' : 'success')
+                            ->send();
+                    }),
+
+                Tables\Actions\Action::make('tolak_bukti')
+                    ->label('Tolak / Minta Revisi')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->modalHeading('Tolak Bukti Setor / Minta Revisi')
+                    ->modalDescription('Penyewa menerima email dan dapat mengunggah ulang bukti setor setelah membaca catatan Anda.')
+                    ->visible(fn (BookingPayment $record) => $record->status_pembayaran === 'pending_verifikasi' && ! empty($record->file_path))
+                    ->form([
+                        Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Penolakan / Revisi (terlihat oleh penyewa)')
+                            ->placeholder('Contoh: Bukti setor tidak terbaca, nominal tidak sesuai kode billing, atau bukan setoran ke RKUD.')
+                            ->rows(3)
+                            ->required()
+                            ->maxLength(1000),
+                    ])
+                    ->action(function (BookingPayment $record, array $data): void {
+                        $record->update([
+                            'status_pembayaran' => 'ditolak',
+                            'catatan' => $data['catatan'],
+                            'verified_by' => null,
+                            'verified_at' => null,
+                        ]);
+
+                        Notification::make()
+                            ->title('Bukti Setor Ditolak')
+                            ->body(static::terminLabel($record).' dikembalikan ke penyewa untuk diperbaiki.')
+                            ->warning()
                             ->send();
                     }),
 
