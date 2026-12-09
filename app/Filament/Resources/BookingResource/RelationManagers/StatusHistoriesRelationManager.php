@@ -20,8 +20,8 @@ class StatusHistoriesRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        $label = fn (?string $status): string => $status
-            ? (new Booking(['status' => $status]))->status_label
+        $label = fn (?string $state): string => $state
+            ? (new Booking(['status' => $state]))->status_label
             : '-';
 
         return $table
