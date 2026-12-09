@@ -4,13 +4,17 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\AssetResource\Pages;
 use App\Filament\Resources\AssetResource\RelationManagers;
+use App\Models\AppSetting;
 use App\Models\Asset;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 class AssetResource extends Resource
 {
@@ -184,7 +188,8 @@ class AssetResource extends Resource
                                 Forms\Components\Toggle::make('tampilkan_harga')
                                     ->label('Tampilkan Harga ke Publik')
                                     ->default(true)
-                                    ->helperText('Bila OFF, estimasi tarif (termasuk tarif per unit dan simulasi) tidak tampil di beranda, katalog, dan halaman detail. Data harga tetap tersimpan dan dipakai internal. Nyalakan hanya bila tarif sudah melalui negosiasi dan disepakati.'),
+                                    ->helperText(fn (): string => 'Bila OFF, estimasi tarif (termasuk tarif per unit dan simulasi) tidak tampil di beranda, katalog, dan halaman detail. Data harga tetap tersimpan dan dipakai internal. Nyalakan hanya bila tarif sudah melalui negosiasi dan disepakati.'
+                                        .(AppSetting::publicPricesEnabled() ? '' : ' Saat ini seluruh harga disembunyikan lewat pengaturan global (Tampilan Harga di daftar aset), sehingga pilihan ini baru berlaku setelah pengaturan global dinyalakan.')),
 
                                 Forms\Components\TextInput::make('peruntukan')
                                     ->label('Rekomendasi Peruntukan')
@@ -359,9 +364,48 @@ class AssetResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    static::priceBulkAction('sembunyikan_harga', 'Sembunyikan Harga', 'heroicon-o-eye-slash', false),
+                    static::priceBulkAction('tampilkan_harga', 'Tampilkan Harga', 'heroicon-o-eye', true),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Hanya admin aktif yang boleh mengubah tampilan harga publik (saklar global maupun per aset).
+     */
+    public static function canManagePrices(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && $user->isAdmin() && (bool) $user->is_active;
+    }
+
+    protected static function priceBulkAction(string $name, string $label, string $icon, bool $show): Tables\Actions\BulkAction
+    {
+        return Tables\Actions\BulkAction::make($name)
+            ->label($label)
+            ->icon($icon)
+            ->color($show ? 'success' : 'gray')
+            ->visible(fn (): bool => static::canManagePrices())
+            ->requiresConfirmation()
+            ->modalDescription($show
+                ? 'Harga aset terpilih akan ditampilkan ke publik (selama saklar global juga ON).'
+                : 'Harga aset terpilih akan disembunyikan dari publik. Data harga tetap tersimpan.')
+            ->action(function (Collection $records) use ($show): void {
+                if (! static::canManagePrices()) {
+                    return;
+                }
+
+                $count = Asset::query()->whereKey($records->modelKeys())->update(['tampilkan_harga' => $show]);
+
+                Notification::make()
+                    ->title($count.' aset diubah')
+                    ->body($show ? 'Harga ditampilkan ke publik.' : 'Harga disembunyikan dari publik.')
+                    ->success()
+                    ->send();
+            })
+            ->deselectRecordsAfterCompletion();
     }
 
     public static function getRelations(): array

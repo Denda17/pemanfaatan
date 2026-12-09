@@ -230,7 +230,7 @@
                     </div>
 
                     <!-- Bottom Price Overlay -->
-                    @if($asset->tampilkan_harga)
+                    @if($asset->showsPriceToPublic())
                     <div class="absolute bottom-3.5 inset-x-3.5 z-10 text-white flex items-end justify-between">
                         <div>
                             <span class="text-[10px] text-gray-200 uppercase tracking-wider font-bold block">Estimasi Tarif Sewa</span>

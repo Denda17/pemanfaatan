@@ -182,8 +182,10 @@
                         <option value="terbaru" {{ request('sort') == 'terbaru' ? 'selected' : '' }}>Terbaru Terdaftar</option>
                         <option value="luas_terbesar" {{ request('sort') == 'luas_terbesar' ? 'selected' : '' }}>Luas Terbesar</option>
                         <option value="luas_terkecil" {{ request('sort') == 'luas_terkecil' ? 'selected' : '' }}>Luas Terkecil</option>
+                        @if(\App\Models\AppSetting::publicPricesEnabled())
                         <option value="tarif_terendah" {{ request('sort') == 'tarif_terendah' ? 'selected' : '' }}>Tarif Terendah</option>
                         <option value="tarif_tertinggi" {{ request('sort') == 'tarif_tertinggi' ? 'selected' : '' }}>Tarif Tertinggi</option>
+                        @endif
                     </select>
                     <span class="text-gray-300">|</span>
                     <span class="text-emerald-800 font-extrabold bg-emerald-50 px-2.5 py-0.5 rounded-full">Total: {{ $assets->total() }} aset</span>
@@ -272,7 +274,7 @@
                         </div>
 
                         <!-- Price Tag Overlay -->
-                        @if($asset->tampilkan_harga)
+                        @if($asset->showsPriceToPublic())
                         <div class="absolute bottom-3 inset-x-3 z-10 text-white">
                             <span class="text-[9px] text-gray-200 uppercase font-bold tracking-wider block">Estimasi Tarif Sewa</span>
                             <div class="text-sm font-extrabold truncate text-white">

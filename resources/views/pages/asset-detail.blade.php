@@ -211,7 +211,7 @@
                             <h2 class="text-lg sm:text-xl font-extrabold text-gray-900 tracking-tight">
                                 Pilihan Unit Ruko Komersial & Denah Tapak
                             </h2>
-                            @if($asset->tampilkan_harga)
+                            @if($asset->showsPriceToPublic())
                                 <p class="text-[11px] text-gray-400 mt-1">Tarif per unit: Estimasi, dapat dinegosiasi</p>
                             @endif
                             <p class="text-xs text-gray-500 mt-1">
@@ -331,7 +331,7 @@
                                 data-unit-blok="{{ $unit->blok }}"
                                 data-unit-zona="{{ $unit->kategori_zona }}"
                                 data-unit-label="{{ $unit->kategori_label }}"
-                                @if($asset->tampilkan_harga) data-unit-tarif="{{ (float) $unit->tarif_tahunan }}" @endif
+                                @if($asset->showsPriceToPublic()) data-unit-tarif="{{ (float) $unit->tarif_tahunan }}" @endif
                                 data-unit-status="{{ $unit->status_ketersediaan }}"
                                 data-unit-available="{{ $isAvailable ? '1' : '0' }}"
                                 data-unit-booking-open="{{ $isBookingOpen ? '1' : '0' }}"
@@ -387,7 +387,7 @@
 
                                 <!-- Card Bottom Action Area: Clean 2-Row Layout (No Button Overflow) -->
                                 <div class="mt-3.5 pt-3 border-t border-gray-100 space-y-2.5">
-                                    @if($asset->tampilkan_harga)
+                                    @if($asset->showsPriceToPublic())
                                     <div class="flex items-baseline justify-between gap-1">
                                         <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Estimasi Tarif Sewa</span>
                                         <span class="text-xs font-black text-emerald-700 tracking-tight">
@@ -547,14 +547,14 @@
 
                 <!-- Price Card (Behance High-End Clean Aesthetic) -->
                 <div class="bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 text-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-emerald-700/20 border border-emerald-500/30 relative overflow-hidden">
-                    @if($asset->tampilkan_harga)
+                    @if($asset->showsPriceToPublic())
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs uppercase font-extrabold tracking-wider text-emerald-100">Estimasi Tarif Sewa</span>
                         <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/30">Indikatif</span>
                     </div>
                     @endif
 
-                    @if(! $asset->tampilkan_harga)
+                    @if(! $asset->showsPriceToPublic())
                         <div class="text-sm font-bold mt-1 text-white leading-relaxed">
                             Tarif ditetapkan setelah penilaian dan negosiasi
                         </div>
@@ -580,7 +580,7 @@
                 </div>
 
                 <!-- Kalkulator & Simulasi Tarif Sewa Permendagri No. 7/2024 (disembunyikan bila harga tidak ditampilkan) -->
-                @if($asset->tampilkan_harga)
+                @if($asset->showsPriceToPublic())
                 <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-md shadow-emerald-950/5 border border-emerald-500/25 relative overflow-hidden">
                     <div class="absolute -top-8 -right-8 w-28 h-28 bg-emerald-100/60 rounded-full blur-xl pointer-events-none"></div>
 
@@ -788,7 +788,7 @@
                                     <div id="selected-units-inputs"></div>
 
                                     <!-- Total Price Summary for selected units -->
-                                    @if($asset->tampilkan_harga)
+                                    @if($asset->showsPriceToPublic())
                                     <div id="selected-units-summary" class="hidden pt-2.5 border-t border-emerald-200 text-xs flex items-center justify-between font-bold">
                                         <span class="text-gray-600">Total Estimasi Tarif Sewa:</span>
                                         <span id="selected-units-total-price" class="text-sm font-black text-emerald-800">Rp 0</span>
@@ -1031,7 +1031,7 @@
                                         <h4 class="text-xs font-extrabold text-gray-900 group-hover:text-emerald-700 truncate">{{ $rel->nama_objek }}</h4>
                                         <p class="text-[11px] text-gray-500 truncate font-medium">{{ $rel->kabupaten_kota }}</p>
                                         <span class="text-[11px] font-extrabold text-emerald-700">
-                                            {{ $rel->tampilkan_harga && $rel->estimasi_tarif_tahunan ? 'Rp ' . number_format($rel->estimasi_tarif_tahunan, 0, ',', '.') : 'Tersedia' }}
+                                            {{ $rel->showsPriceToPublic() && $rel->estimasi_tarif_tahunan ? 'Rp ' . number_format($rel->estimasi_tarif_tahunan, 0, ',', '.') : 'Tersedia' }}
                                         </span>
                                     </div>
                                 </a>
@@ -1311,7 +1311,7 @@
             const masterGalleryUrls = @json($asset->gallery_urls);
             const masterMainImgUrl = @json($asset->thumbnail_url);
             const assetUnitsData = @json($asset->units->keyBy('id'));
-            const showUnitPrice = @json((bool) $asset->tampilkan_harga);
+            const showUnitPrice = @json((bool) $asset->showsPriceToPublic());
             
             const unitCards = document.querySelectorAll('.unit-card');
             const unitSearchInput = document.getElementById('unit-search-input');

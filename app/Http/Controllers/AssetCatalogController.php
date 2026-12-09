@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppSetting;
 use App\Models\Asset;
 use App\Models\Booking;
 use Illuminate\Http\Request;
@@ -47,6 +48,9 @@ class AssetCatalogController extends Controller
 
         // Sorting
         $sort = $request->get('sort', 'terbaru');
+        if (str_starts_with((string) $sort, 'tarif_') && ! AppSetting::publicPricesEnabled()) {
+            $sort = 'terbaru';
+        }
         match ($sort) {
             'tarif_terendah' => $query->orderByRaw('CASE WHEN tampilkan_harga THEN estimasi_tarif_tahunan END ASC'),
             'tarif_tertinggi' => $query->orderByRaw('CASE WHEN tampilkan_harga THEN estimasi_tarif_tahunan END DESC'),
@@ -85,7 +89,7 @@ class AssetCatalogController extends Controller
                 };
 
                 $tarifLabel = match (true) {
-                    ! $item->tampilkan_harga => null,
+                    ! $item->showsPriceToPublic() => null,
                     (bool) $item->estimasi_tarif_tahunan => 'Rp '.number_format($item->estimasi_tarif_tahunan, 0, ',', '.').' / thn',
                     default => 'Sesuai Penilaian Resmi',
                 };
@@ -104,8 +108,8 @@ class AssetCatalogController extends Controller
                     'luas' => $item->luas_tanah ? number_format($item->luas_tanah, 0, ',', '.').' m²' : '-',
                     'estimasi_tarif' => $tarifLabel,
                     'tarif' => $tarifLabel,
-                    'tarif_tampil' => (bool) $item->tampilkan_harga,
-                    'tarif_catatan' => $item->tampilkan_harga && $item->estimasi_tarif_tahunan ? 'Estimasi, dapat dinegosiasi' : null,
+                    'tarif_tampil' => $item->showsPriceToPublic(),
+                    'tarif_catatan' => $item->showsPriceToPublic() && $item->estimasi_tarif_tahunan ? 'Estimasi, dapat dinegosiasi' : null,
                     'status_ketersediaan' => $item->status_ketersediaan,
                     'status' => $item->status_ketersediaan,
                     'status_label' => $statusLabel,
@@ -151,7 +155,7 @@ class AssetCatalogController extends Controller
             ->with(['pemanfaatanAktif', 'units'])
             ->firstOrFail();
 
-        if (! $asset->tampilkan_harga) {
+        if (! $asset->showsPriceToPublic()) {
             $asset->units->each->makeHidden(['tarif_tahunan', 'formatted_tarif', 'asset']);
         }
 

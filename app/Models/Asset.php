@@ -331,6 +331,14 @@ class Asset extends Model implements HasMedia
             ->whereHas('bookings', fn ($q) => $q->leaseNotEnded()->where('status', 'contract_signed'));
     }
 
+    /**
+     * Harga tampil ke publik hanya bila saklar global ON dan pilihan aset ini ON.
+     */
+    public function showsPriceToPublic(): bool
+    {
+        return AppSetting::publicPricesEnabled() && (bool) $this->tampilkan_harga;
+    }
+
     public function isMultiUnit(): bool
     {
         if ($this->tipe_aset === 'kompleks_multi_unit') {
