@@ -38,9 +38,14 @@ class TerminPaymentsRelationManager extends RelationManager
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-content::-webkit-scrollbar-track { background: #f3f4f6; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-content::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 7px; border: 3px solid #f3f4f6; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell { padding: .5rem .5rem; }
-                    .fi-ta:has(.termin-kasda-marker) .fi-ta-table { width: max-content; min-width: 100%; }
-                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell, .fi-ta:has(.termin-kasda-marker) .fi-ta-cell { white-space: nowrap; }
-                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell-label { font-size: .6875rem; line-height: 1rem; white-space: nowrap; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-table { width: max-content !important; min-width: 100% !important; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell, .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell *,
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-cell, .fi-ta:has(.termin-kasda-marker) .fi-ta-cell * { white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell-label { font-size: .6875rem; line-height: 1rem; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-table th:first-child, .fi-ta:has(.termin-kasda-marker) .fi-ta-table td:first-child { min-width: 14rem; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-actions { flex-wrap: wrap !important; align-items: flex-start; gap: .375rem .75rem; width: 15rem; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-actions, .fi-ta:has(.termin-kasda-marker) .fi-ta-actions * { white-space: normal !important; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-actions .fi-link { max-width: 14rem; justify-content: flex-start; text-align: left; line-height: 1.2; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-cell > * { padding-left: .5rem; padding-right: .5rem; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-text-item-label { font-size: .75rem; line-height: 1.1rem; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-text .text-sm { font-size: .6875rem; line-height: 1rem; }
