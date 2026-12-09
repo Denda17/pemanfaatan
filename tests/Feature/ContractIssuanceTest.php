@@ -15,6 +15,7 @@ use App\Models\BookingRequirement;
 use App\Models\User;
 use App\Services\ContractIssuanceService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
@@ -55,6 +56,7 @@ class ContractIssuanceTest extends TestCase
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
             'nomor_dokumen' => $number,
             'tanggal_dokumen' => $date,
+            'tanggal_perjanjian' => $kode === 'REQ_PERJANJIAN_SEWA' ? $date : null,
             'file_path' => 'booking-documents/x.pdf',
             'file_name' => 'x.pdf',
             'file_size' => 100,
@@ -149,7 +151,7 @@ class ContractIssuanceTest extends TestCase
         $this->sign($booking);
 
         $this->assertSame('approved', $booking->fresh()->status);
-        $this->assertStringContainsString('Nomor dan tanggal penandatanganan PKS', (string) $booking->fresh()->transitionBlockReason('contract_signed'));
+        $this->assertStringContainsString('tanggal perjanjian', (string) $booking->fresh()->transitionBlockReason('contract_signed'));
         $this->assertSame(0, AssetPemanfaatan::where('booking_id', $booking->id)->count());
     }
 
@@ -166,12 +168,13 @@ class ContractIssuanceTest extends TestCase
         ]);
 
         $panel()->callTableAction('create', data: ['booking_requirement_id' => $pksId, 'status_verifikasi' => 'verified'])
-            ->assertHasTableActionErrors(['nomor_dokumen' => 'required', 'tanggal_dokumen' => 'required']);
+            ->assertHasTableActionErrors(['nomor_dokumen' => 'required', 'tanggal_dokumen' => 'required', 'tanggal_perjanjian' => 'required']);
 
         $panel()->callTableAction('create', data: [
             'booking_requirement_id' => $pksId,
             'nomor_dokumen' => '045/PKS/2026',
             'tanggal_dokumen' => '2026-12-01',
+            'tanggal_perjanjian' => '2026-12-01',
             'status_verifikasi' => 'verified',
         ])->assertHasNoTableActionErrors();
 
@@ -179,6 +182,60 @@ class ContractIssuanceTest extends TestCase
 
         $this->assertSame('contract_signed', $booking->fresh()->status);
         $this->assertSame('045/PKS/2026', AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail()->nomor_perjanjian);
+    }
+
+    public function test_lease_starts_on_the_agreement_date_not_the_signing_date(): void
+    {
+        $booking = $this->signableBooking(pksDate: '2026-12-01');
+        $booking->pksDocument()->update(['tanggal_perjanjian' => '2027-01-15']);
+
+        $this->sign($booking);
+
+        $lease = AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('2027-01-15', $lease->tanggal_awal->toDateString());
+        $this->assertSame('2030-01-14', $lease->tanggal_akhir->toDateString());
+    }
+
+    public function test_pks_without_agreement_date_blocks_signing(): void
+    {
+        $booking = $this->signableBooking();
+        $booking->pksDocument()->update(['tanggal_perjanjian' => null]);
+
+        $this->sign($booking);
+
+        $this->assertSame('approved', $booking->fresh()->status);
+        $this->assertStringContainsString('tanggal perjanjian', (string) $booking->fresh()->transitionBlockReason('contract_signed'));
+        $this->assertSame(0, AssetPemanfaatan::where('booking_id', $booking->id)->count());
+    }
+
+    public function test_agreement_date_field_is_only_for_the_pks_document(): void
+    {
+        $booking = $this->signableBooking();
+        $booking->documents()->delete();
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $pksId = BookingRequirement::where('kode', 'REQ_PERJANJIAN_SEWA')->firstOrFail()->id;
+        $kepgubId = BookingRequirement::where('kode', 'REQ_KEPUTUSAN_GUBERNUR')->firstOrFail()->id;
+
+        $panel = fn () => Livewire::actingAs($admin)->test(DocumentsRelationManager::class, [
+            'ownerRecord' => $booking,
+            'pageClass' => EditBooking::class,
+        ]);
+
+        $panel()->mountTableAction('create')
+            ->setTableActionData(['booking_requirement_id' => $pksId])
+            ->assertFormFieldExists('tanggal_perjanjian', 'mountedTableActionForm', fn ($field): bool => $field->getLabel() === 'Tanggal Perjanjian' && $field->isVisible())
+            ->assertFormFieldExists('tanggal_dokumen', 'mountedTableActionForm', fn ($field): bool => $field->getLabel() === 'Tanggal Penandatanganan PKS');
+
+        $panel()->callTableAction('create', data: [
+            'booking_requirement_id' => $kepgubId,
+            'nomor_dokumen' => '032/Kepgub/2026',
+            'tanggal_dokumen' => '2026-11-20',
+            'tanggal_perjanjian' => '2027-01-01',
+            'file_path' => UploadedFile::fake()->create('kepgub.pdf', 50, 'application/pdf'),
+            'status_verifikasi' => 'verified',
+        ])->assertHasNoTableActionErrors();
+
+        $this->assertNull($booking->documents()->where('booking_requirement_id', $kepgubId)->firstOrFail()->tanggal_perjanjian);
     }
 
     public function test_pages_render_with_an_issued_lease_whose_tariff_is_still_empty(): void

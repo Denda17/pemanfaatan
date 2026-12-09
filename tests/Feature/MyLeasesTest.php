@@ -92,6 +92,7 @@ class MyLeasesTest extends TestCase
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
             'nomor_dokumen' => $kode.'/X',
             'tanggal_dokumen' => now()->toDateString(),
+            'tanggal_perjanjian' => $kode === 'REQ_PERJANJIAN_SEWA' ? now()->toDateString() : null,
             'file_path' => 'booking-documents/x.pdf',
             'file_name' => 'x.pdf',
             'file_size' => 100,

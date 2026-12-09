@@ -62,6 +62,7 @@ class LeaseOwnershipTransferTest extends TestCase
             'booking_requirement_id' => BookingRequirement::where('kode', 'REQ_PERJANJIAN_SEWA')->firstOrFail()->id,
             'nomor_dokumen' => '045/PKS/2026',
             'tanggal_dokumen' => now()->toDateString(),
+            'tanggal_perjanjian' => now()->toDateString(),
             'file_path' => 'booking-documents/x.pdf',
             'file_name' => 'x.pdf',
             'file_size' => 100,

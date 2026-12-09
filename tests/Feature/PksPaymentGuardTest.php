@@ -71,6 +71,7 @@ class PksPaymentGuardTest extends TestCase
             'booking_requirement_id' => $this->pksId(),
             'nomor_dokumen' => '045/PKS/2026',
             'tanggal_dokumen' => now()->toDateString(),
+            'tanggal_perjanjian' => now()->toDateString(),
             'file_path' => UploadedFile::fake()->create('pks.pdf', 50, 'application/pdf'),
             'status_verifikasi' => 'verified',
         ];

@@ -120,6 +120,7 @@ class FullRentalFlowTest extends TestCase
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
             'nomor_dokumen' => $number,
             'tanggal_dokumen' => $date,
+            'tanggal_perjanjian' => $kode === 'REQ_PERJANJIAN_SEWA' ? $date : null,
             'file_path' => 'booking-documents/x.pdf',
             'file_name' => 'x.pdf',
             'file_size' => 100,
@@ -169,7 +170,7 @@ class FullRentalFlowTest extends TestCase
         $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA');
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'PKS belum bernomor dan bertanggal');
         $booking->documents()->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))
-            ->update(['nomor_dokumen' => '045/PKS/2026', 'tanggal_dokumen' => now()->toDateString()]);
+            ->update(['nomor_dokumen' => '045/PKS/2026', 'tanggal_dokumen' => now()->toDateString(), 'tanggal_perjanjian' => now()->toDateString()]);
 
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'nilai sewa PKS belum diisi');
         $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed', ['nilai_sewa_tahunan' => 60000000]));

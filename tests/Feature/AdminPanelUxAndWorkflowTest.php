@@ -113,6 +113,7 @@ class AdminPanelUxAndWorkflowTest extends TestCase
             'booking_requirement_id' => $reqPks->id,
             'nomor_dokumen' => 'PKS/001/BPKAD/2026',
             'tanggal_dokumen' => now(),
+            'tanggal_perjanjian' => now(),
             'file_path' => 'booking-documents/pks_test.pdf',
             'file_name' => 'pks_test.pdf',
             'file_size' => 1024,

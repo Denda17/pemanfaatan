@@ -21,8 +21,8 @@ class ContractIssuanceService
     {
         $pks = $booking->pksDocument();
 
-        if (! $pks || blank($pks->nomor_dokumen) || ! $pks->tanggal_dokumen) {
-            Log::warning('Kontrak tidak diterbitkan: dokumen PKS belum memiliki nomor dan tanggal.', [
+        if (! $pks || blank($pks->nomor_dokumen) || ! $pks->tanggal_dokumen || ! $pks->tanggal_perjanjian) {
+            Log::warning('Kontrak tidak diterbitkan: dokumen PKS belum memiliki nomor, tanggal penandatanganan, dan tanggal perjanjian.', [
                 'booking' => $booking->kode_booking,
             ]);
 
@@ -30,7 +30,7 @@ class ContractIssuanceService
         }
 
         return DB::transaction(function () use ($booking, $pks): AssetPemanfaatan {
-            $tanggalAwal = $pks->tanggal_dokumen->copy()->startOfDay();
+            $tanggalAwal = $pks->tanggal_perjanjian->copy()->startOfDay();
             $durasi = max(1, (int) $booking->durasi_sewa_tahun);
 
             return AssetPemanfaatan::firstOrCreate(

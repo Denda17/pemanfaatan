@@ -19,6 +19,7 @@ class BookingDocument extends Model implements HasMedia
         'booking_requirement_id',
         'nomor_dokumen',
         'tanggal_dokumen',
+        'tanggal_perjanjian',
         'file_path',
         'file_name',
         'file_size',
@@ -30,6 +31,7 @@ class BookingDocument extends Model implements HasMedia
 
     protected $casts = [
         'tanggal_dokumen' => 'date',
+        'tanggal_perjanjian' => 'date',
         'file_size' => 'integer',
     ];
 

@@ -71,6 +71,7 @@ class BookingPoliciesTest extends TestCase
             'booking_requirement_id' => BookingRequirement::where('kode', $kode)->firstOrFail()->id,
             'nomor_dokumen' => $kode.'/X',
             'tanggal_dokumen' => now(),
+            'tanggal_perjanjian' => $kode === 'REQ_PERJANJIAN_SEWA' ? now() : null,
             'file_path' => 'booking-documents/x.pdf',
             'file_name' => 'x.pdf',
             'file_size' => 100,

@@ -1088,8 +1088,8 @@ class Booking extends Model
                 return 'Status "PKS Ditandatangani & Sewa Aktif" hanya dapat dipilih apabila dokumen Perjanjian Sewa (PKS) telah diunggah dan berstatus Terverifikasi.';
             }
 
-            if (blank($pks->nomor_dokumen) || ! $pks->tanggal_dokumen) {
-                return 'Nomor dan tanggal penandatanganan PKS wajib diisi pada dokumen Perjanjian Sewa agar masa sewa dapat dihitung dan dipantau.';
+            if (blank($pks->nomor_dokumen) || ! $pks->tanggal_dokumen || ! $pks->tanggal_perjanjian) {
+                return 'Nomor, tanggal penandatanganan, dan tanggal perjanjian PKS wajib diisi pada dokumen Perjanjian Sewa agar masa sewa dapat dihitung dan dipantau.';
             }
 
             if (! $this->isFirstPaymentSettled()) {

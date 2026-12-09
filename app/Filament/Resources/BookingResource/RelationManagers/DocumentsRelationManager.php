@@ -109,6 +109,10 @@ class DocumentsRelationManager extends RelationManager
                         if ($this->requiresNumberAndDate($state)) {
                             $set('tanggal_dokumen', null);
                         }
+
+                        if (! $this->isPksRequirement($state)) {
+                            $set('tanggal_perjanjian', null);
+                        }
                     })
                     ->helperText(function (Forms\Get $get) {
                         $reqId = $get('booking_requirement_id');
@@ -130,7 +134,7 @@ class DocumentsRelationManager extends RelationManager
                                 return $blocked;
                             }
 
-                            return 'Isi nomor dan TANGGAL PENANDATANGANAN PKS: tanggal ini menjadi awal masa sewa dan dasar pemantauan jatuh tempo kontrak.';
+                            return 'Isi nomor, TANGGAL PENANDATANGANAN PKS, dan TANGGAL PERJANJIAN. Tanggal perjanjian menjadi awal masa sewa aktif dan dasar pemantauan jatuh tempo kontrak.';
                         }
 
                         if ($req->kode === 'REQ_ADDENDUM_PKS') {
@@ -152,7 +156,11 @@ class DocumentsRelationManager extends RelationManager
                     ->maxLength(255),
 
                 Forms\Components\DatePicker::make('tanggal_dokumen')
-                    ->label(fn (Forms\Get $get): string => $this->isKepgubRequirement($get('booking_requirement_id')) ? 'Tanggal Penandatanganan Keputusan Gubernur' : 'Tanggal Dokumen')
+                    ->label(fn (Forms\Get $get): string => match (true) {
+                        $this->isKepgubRequirement($get('booking_requirement_id')) => 'Tanggal Penandatanganan Keputusan Gubernur',
+                        $this->isPksRequirement($get('booking_requirement_id')) => 'Tanggal Penandatanganan PKS',
+                        default => 'Tanggal Dokumen',
+                    })
                     ->default(now())
                     ->required(fn (Forms\Get $get): bool => $this->requiresNumberAndDate($get('booking_requirement_id')))
                     ->rules([
@@ -173,6 +181,13 @@ class DocumentsRelationManager extends RelationManager
                             }
                         },
                     ]),
+
+                Forms\Components\DatePicker::make('tanggal_perjanjian')
+                    ->label('Tanggal Perjanjian')
+                    ->helperText('Tanggal berlakunya perjanjian: menjadi patokan awal masa sewa aktif dan jatuh tempo kontrak.')
+                    ->visible(fn (Forms\Get $get): bool => $this->isPksRequirement($get('booking_requirement_id')))
+                    ->required(fn (Forms\Get $get): bool => $this->isPksRequirement($get('booking_requirement_id')))
+                    ->dehydratedWhenHidden(false),
 
                 Forms\Components\FileUpload::make('file_path')
                     ->label('Upload File Dokumen (PDF / Scan)')
@@ -236,6 +251,10 @@ class DocumentsRelationManager extends RelationManager
                     ->label('Tgl Dokumen')
                     ->date('d M Y')
                     ->description(function ($record): ?string {
+                        if ($record->requirement?->kode === 'REQ_PERJANJIAN_SEWA' && $record->tanggal_perjanjian) {
+                            return 'Mulai sewa: '.$record->tanggal_perjanjian->format('d M Y');
+                        }
+
                         if ($record->requirement?->kode !== 'REQ_KEPUTUSAN_GUBERNUR' || ! $record->tanggal_dokumen) {
                             return null;
                         }
