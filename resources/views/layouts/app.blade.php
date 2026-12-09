@@ -64,9 +64,11 @@
                             <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                             <span>Pengajuan Saya</span>
                         </a>
+                        @if(Auth::user()->hasActiveLease())
                         <a href="{{ route('lease.my') }}" class="hover:text-emerald-950 transition flex items-center gap-1 font-bold text-emerald-900">
                             <span>Sewa Saya</span>
                         </a>
+                        @endif
                     @endif
                 @else
                     <a href="{{ route('login') }}" class="hover:text-emerald-950 transition flex items-center gap-1 font-bold text-emerald-900">
@@ -113,9 +115,11 @@
                         <a href="{{ route('booking.my') }}" class="px-4 py-2 rounded-full text-xs font-bold transition-all duration-200 {{ request()->routeIs('booking.*') ? 'bg-white text-emerald-700 shadow-xs' : 'text-gray-600 hover:text-gray-900 hover:bg-white/60' }}">
                             Pengajuan Saya
                         </a>
+                        @if(Auth::user()->hasActiveLease())
                         <a href="{{ route('lease.my') }}" class="px-4 py-2 rounded-full text-xs font-bold transition-all duration-200 {{ request()->routeIs('lease.*') ? 'bg-white text-emerald-700 shadow-xs' : 'text-gray-600 hover:text-gray-900 hover:bg-white/60' }}">
                             Sewa Saya
                         </a>
+                        @endif
                     @endauth
                 </div>
 
@@ -253,11 +257,13 @@
                                 <span class="text-gray-400">&rsaquo;</span> Pengajuan Sewa Saya
                             </a>
                         </li>
+                        @if(Auth::check() && Auth::user()->hasActiveLease())
                         <li>
                             <a href="{{ route('lease.my') }}" class="hover:text-emerald-700 transition flex items-center gap-2">
                                 <span class="text-gray-400">&rsaquo;</span> Sewa Saya
                             </a>
                         </li>
+                        @endif
                         <li>
                             <a href="{{ url('/admin') }}" class="hover:text-emerald-700 transition flex items-center gap-2">
                                 <span class="text-gray-400">&rsaquo;</span> Backoffice Petugas UPTD

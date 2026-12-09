@@ -28,6 +28,8 @@ class User extends Authenticatable implements FilamentUser
         'is_active',
     ];
 
+    private ?bool $hasActiveLease = null;
+
     protected $hidden = [
         'password',
         'remember_token',
@@ -90,6 +92,18 @@ class User extends Authenticatable implements FilamentUser
     public function isPemohon(): bool
     {
         return $this->role === 'peminat';
+    }
+
+    /**
+     * Penyewa punya kontrak yang masih berjalan (aktif atau akan berakhir). Menu "Sewa Saya" hanya tampil bila benar.
+     */
+    public function hasActiveLease(): bool
+    {
+        return $this->hasActiveLease ??= $this->isPemohon()
+            && AssetPemanfaatan::query()
+                ->visibleTo($this)
+                ->where(fn ($q) => $q->statusLaporan('aktif')->orWhere(fn ($q) => $q->statusLaporan('akan_berakhir')))
+                ->exists();
     }
 
     public function bookings(): HasMany
