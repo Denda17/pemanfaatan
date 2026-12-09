@@ -28,6 +28,7 @@ class BookingStatusTransitionTest extends TestCase
             'nama_pemohon' => 'Pemohon Uji',
             'nomor_whatsapp' => '081234567890',
             'tipe_pemohon' => 'perorangan',
+            'nik' => '3273010101900001',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'sekaligus',
             'status' => $status,

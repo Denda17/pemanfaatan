@@ -1132,6 +1132,12 @@
                         <span class="text-gray-400 font-bold uppercase tracking-wider text-[10px] block mb-1">NIK / NIB (Dilindungi UU PDP):</span>
                         <span class="font-bold text-gray-800 font-mono tracking-wider">{{ $booking->masked_nik_atau_nib }}</span>
                     </div>
+                    @if($booking->tipe_pemohon === 'badan_usaha' && ($booking->npwp || $booking->nik_penanggung_jawab))
+                        <div>
+                            <span class="text-gray-400 font-bold uppercase tracking-wider text-[10px] block mb-1">NPWP / NIK Penanggung Jawab:</span>
+                            <span class="font-bold text-gray-800 font-mono tracking-wider">{{ $booking->masked_npwp }} / {{ $booking->masked_nik_penanggung_jawab }}</span>
+                        </div>
+                    @endif
                     <div>
                         <span class="text-gray-400 font-bold uppercase tracking-wider text-[10px] block mb-1">Rencana Durasi Sewa:</span>
                         <span class="font-extrabold text-gray-900">{{ $booking->durasi_sewa_tahun }} Tahun</span>

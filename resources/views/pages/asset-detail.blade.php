@@ -885,14 +885,46 @@
                                 @enderror
                             </div>
 
-                            <!-- NIK / NIB & Durasi -->
-                            <div class="grid grid-cols-2 gap-2.5">
-                                <div>
-                                    <label id="label-nik-nib" class="block text-xs font-bold text-gray-700 mb-1">
-                                        {{ old('tipe_pemohon') === 'badan_usaha' ? 'NIB Perusahaan / NPWP' : 'NIK Pemohon (KTP)' }}
-                                    </label>
-                                    <input type="text" id="input_nik_nib" name="nik_atau_nib" value="{{ old('nik_atau_nib', Auth::user()?->nik ?? Auth::user()?->nib) }}" placeholder="{{ old('tipe_pemohon') === 'badan_usaha' ? 'Nomor Induk Berusaha...' : '3204...' }}" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
-                                </div>
+                            <!-- Identitas Pemohon (wajib; dipakai verifikasi identitas) -->
+                            @php
+                                $isBadanUsahaOld = old('tipe_pemohon') === 'badan_usaha';
+                            @endphp
+                            <div id="container-identitas-perorangan" class="space-y-2.5 {{ $isBadanUsahaOld ? 'hidden' : '' }}">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">NIK Pemohon (KTP) <span class="text-rose-500">*</span></label>
+                                        <input type="text" id="input_nik" name="nik" value="{{ old('nik', Auth::user()?->nik) }}" placeholder="16 digit NIK" inputmode="numeric" autocomplete="off" maxlength="25" {{ $isBadanUsahaOld ? 'disabled' : '' }} required class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                        @error('nik')
+                                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                            </div>
+                            <div id="container-identitas-badan-usaha" class="space-y-2.5 {{ $isBadanUsahaOld ? '' : 'hidden' }}">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">NIB Perusahaan <span class="text-rose-500">*</span></label>
+                                        <input type="text" id="input_nib" name="nib" value="{{ old('nib', Auth::user()?->nib) }}" placeholder="13 digit NIB" inputmode="numeric" autocomplete="off" maxlength="25" {{ $isBadanUsahaOld ? '' : 'disabled' }} required class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                        @error('nib')
+                                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">NPWP Perusahaan <span class="text-rose-500">*</span></label>
+                                        <input type="text" id="input_npwp" name="npwp" value="{{ old('npwp', Auth::user()?->npwp) }}" placeholder="15 atau 16 digit NPWP" inputmode="numeric" autocomplete="off" maxlength="30" {{ $isBadanUsahaOld ? '' : 'disabled' }} required class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                        @error('npwp')
+                                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">NIK Penanggung Jawab <span class="text-rose-500">*</span></label>
+                                        <input type="text" id="input_nik_pj" name="nik_penanggung_jawab" value="{{ old('nik_penanggung_jawab', null) }}" placeholder="16 digit NIK" inputmode="numeric" autocomplete="off" maxlength="25" {{ $isBadanUsahaOld ? '' : 'disabled' }} required class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                        @error('nik_penanggung_jawab')
+                                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                            </div>
+                            <p class="text-[10px] text-gray-400 -mt-1">Nomor dipakai untuk verifikasi identitas dan dilindungi sesuai UU PDP. Titik, spasi, atau strip akan diabaikan.</p>
+
+                            <!-- Durasi -->
+                            <div class="grid grid-cols-1 gap-2.5">
                                 <div>
                                     <label class="block text-xs font-bold text-gray-700 mb-1 flex items-center justify-between">
                                         <span>Durasi Sewa <span class="text-rose-500">*</span></span>
@@ -1054,16 +1086,21 @@
         const inputInstansi = document.getElementById('booking_nama_instansi');
         const labelNama = document.getElementById('label-nama-pemohon');
         const inputNama = document.getElementById('input_nama_pemohon');
-        const labelNikNib = document.getElementById('label-nik-nib');
-        const inputNikNib = document.getElementById('input_nik_nib');
+        const identitasPerorangan = document.getElementById('container-identitas-perorangan');
+        const identitasBadanUsaha = document.getElementById('container-identitas-badan-usaha');
+        const setIdentitasAktif = (container, aktif) => {
+            if (!container) return;
+            container.classList.toggle('hidden', !aktif);
+            container.querySelectorAll('input').forEach(el => { el.disabled = !aktif; el.required = aktif; });
+        };
+        setIdentitasAktif(identitasPerorangan, tipe !== 'badan_usaha');
+        setIdentitasAktif(identitasBadanUsaha, tipe === 'badan_usaha');
 
         if (tipe === 'badan_usaha') {
             if (containerBadanUsaha) containerBadanUsaha.classList.remove('hidden');
             if (inputInstansi) inputInstansi.required = true;
             if (labelNama) labelNama.innerHTML = '<span>Nama Penanggung Jawab / Direktur</span> <span class="text-rose-500">*</span>';
             if (inputNama) inputNama.placeholder = 'Contoh: Ahmad Subagja (Direktur Utama)';
-            if (labelNikNib) labelNikNib.textContent = 'NIB Perusahaan / NPWP';
-            if (inputNikNib) inputNikNib.placeholder = 'Nomor Induk Berusaha...';
         } else {
             if (containerBadanUsaha) containerBadanUsaha.classList.add('hidden');
             if (inputInstansi) {
@@ -1072,8 +1109,6 @@
             }
             if (labelNama) labelNama.innerHTML = '<span>Nama Lengkap Pemohon</span> <span class="text-rose-500">*</span>';
             if (inputNama) inputNama.placeholder = 'Contoh: Dedi Koswara';
-            if (labelNikNib) labelNikNib.textContent = 'NIK Pemohon (KTP)';
-            if (inputNikNib) inputNikNib.placeholder = '3204...';
         }
     }
 

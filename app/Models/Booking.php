@@ -33,6 +33,10 @@ class Booking extends Model
         'tipe_pemohon',
         'nama_pemohon',
         'nik_atau_nib',
+        'nik',
+        'nib',
+        'npwp',
+        'nik_penanggung_jawab',
         'nama_instansi',
         'jabatan_pemohon',
         'nomor_whatsapp',
@@ -125,6 +129,14 @@ class Booking extends Model
 
     protected static function booted()
     {
+        static::saving(function (Booking $booking) {
+            $primaryId = $booking->tipe_pemohon === 'badan_usaha' ? $booking->nib : $booking->nik;
+
+            if (filled($primaryId)) {
+                $booking->nik_atau_nib = $primaryId;
+            }
+        });
+
         static::creating(function ($booking) {
             if (empty($booking->kode_booking)) {
                 $prefix = 'BK-'.now()->format('Ym').'-';
@@ -703,6 +715,104 @@ class Booking extends Model
         }
 
         return route('booking.proposal.view', $this);
+    }
+
+    /**
+     * Buang semua karakter non-angka (titik, spasi, strip); kosong menjadi null.
+     */
+    public static function digitsOnly(mixed $value): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $value);
+
+        return $digits === '' || $digits === null ? null : $digits;
+    }
+
+    /**
+     * Label dan panjang digit identitas pemohon: NIK 16, NIB 13, NPWP 15 atau 16 (format lama dan baru).
+     */
+    public const IDENTITY_FIELDS = [
+        'nik' => ['label' => 'NIK pemohon', 'lengths' => [16]],
+        'nib' => ['label' => 'NIB perusahaan', 'lengths' => [13]],
+        'npwp' => ['label' => 'NPWP perusahaan', 'lengths' => [15, 16]],
+        'nik_penanggung_jawab' => ['label' => 'NIK penanggung jawab', 'lengths' => [16]],
+    ];
+
+    /**
+     * Kolom identitas wajib menurut tipe pemohon.
+     *
+     * @return array<int, string>
+     */
+    public static function requiredIdentityFields(?string $tipePemohon): array
+    {
+        return $tipePemohon === 'badan_usaha' ? ['nib', 'npwp', 'nik_penanggung_jawab'] : ['nik'];
+    }
+
+    /**
+     * Aturan panjang untuk satu kolom identitas; nilai dinormalisasi (angka saja) sebelum dicek.
+     */
+    public static function identityLengthRule(string $field): \Closure
+    {
+        $meta = self::IDENTITY_FIELDS[$field];
+
+        return function (string $attribute, mixed $value, \Closure $fail) use ($meta): void {
+            $digits = self::digitsOnly($value);
+
+            if ($digits !== null && ! in_array(strlen($digits), $meta['lengths'], true)) {
+                $fail(ucfirst($meta['label']).' harus terdiri dari '.implode(' atau ', $meta['lengths']).' digit angka.');
+            }
+        };
+    }
+
+    /**
+     * Pesan error "wajib diisi" per kolom identitas.
+     *
+     * @return array<string, string>
+     */
+    public static function identityRequiredMessages(): array
+    {
+        $messages = [];
+
+        foreach (self::IDENTITY_FIELDS as $field => $meta) {
+            $messages[$field.'.required'] = ucfirst($meta['label']).' wajib diisi ('.implode(' atau ', $meta['lengths']).' digit).';
+        }
+
+        return $messages;
+    }
+
+    private static function maskDigits(?string $value): string
+    {
+        if (empty($value)) {
+            return '-';
+        }
+
+        $clean = trim($value);
+        $len = strlen($clean);
+
+        if ($len >= 12) {
+            return substr($clean, 0, 4).' •••• •••• '.substr($clean, -4);
+        }
+
+        return $len >= 6 ? substr($clean, 0, 2).' •••• '.substr($clean, -2) : '••••';
+    }
+
+    public function getMaskedNikAttribute(): string
+    {
+        return self::maskDigits($this->nik);
+    }
+
+    public function getMaskedNibAttribute(): string
+    {
+        return self::maskDigits($this->nib);
+    }
+
+    public function getMaskedNpwpAttribute(): string
+    {
+        return self::maskDigits($this->npwp);
+    }
+
+    public function getMaskedNikPenanggungJawabAttribute(): string
+    {
+        return self::maskDigits($this->nik_penanggung_jawab);
     }
 
     /**

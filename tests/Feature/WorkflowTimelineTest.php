@@ -53,6 +53,7 @@ class WorkflowTimelineTest extends TestCase
             'email' => $this->applicant->email,
             'nomor_whatsapp' => '081234567890',
             'tipe_pemohon' => 'perorangan',
+            'nik' => '3273010101900001',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => $scheme,
             'nilai_sewa_tahunan' => 60000000,

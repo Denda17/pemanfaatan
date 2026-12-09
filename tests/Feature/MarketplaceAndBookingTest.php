@@ -17,11 +17,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\TestCase;
 
 class MarketplaceAndBookingTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
 
     public function test_home_page_is_accessible_and_displays_stats(): void
     {
@@ -84,7 +86,7 @@ class MarketplaceAndBookingTest extends TestCase
             'tipe_pemohon' => 'badan_usaha',
             'nama_pemohon' => 'Dedi Koswara',
             'nomor_whatsapp' => '08122334455',
-            'nik_atau_nib' => '3273101010880002',
+            ...$this->identityFields('badan_usaha'),
             'nama_instansi' => 'CV Kreatif Sinergi Jabar',
             'jabatan_pemohon' => 'Direktur Utama',
             'email' => 'dedi@kreatifjabar.com',
@@ -135,6 +137,7 @@ class MarketplaceAndBookingTest extends TestCase
         // 1. Durasi > 5 tahun tanpa proposal bisnis ditolak validasi
         $failResponse = $this->actingAs($user, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Budi Sudarsono',
             'nomor_whatsapp' => '081399887766',
             'rencana_peruntukan' => 'Pusat Distribusi Logistik Regional',
@@ -147,6 +150,7 @@ class MarketplaceAndBookingTest extends TestCase
         // Durasi sewa > 10 tahun ditolak validasi batas maksimal
         $overLimitResponse = $this->actingAs($user, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Budi Sudarsono',
             'nomor_whatsapp' => '081399887766',
             'rencana_peruntukan' => 'Pusat Distribusi Logistik Regional',
@@ -161,6 +165,7 @@ class MarketplaceAndBookingTest extends TestCase
 
         $successResponse = $this->actingAs($user, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Budi Sudarsono',
             'nomor_whatsapp' => '081399887766',
             'rencana_peruntukan' => 'Pusat Distribusi Logistik Regional',
@@ -369,6 +374,7 @@ class MarketplaceAndBookingTest extends TestCase
         $user = User::factory()->create(['role' => 'peminat']);
         $postData = [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Ujang Rented Test',
             'nomor_whatsapp' => '081999888777',
             'rencana_peruntukan' => 'Uji Coba Booking Aset Tersewa',
@@ -668,6 +674,7 @@ class MarketplaceAndBookingTest extends TestCase
         // 2. Pemohon memilih Badan Usaha tetapi tidak mengisi nama instansi/perusahaan -> ditolak validasi
         $failBusiness = $this->actingAs($user, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'badan_usaha',
+            ...$this->identityFields('badan_usaha'),
             'nama_pemohon' => 'Ahmad Subagja',
             'nomor_whatsapp' => '081298765432',
             'nama_instansi' => '', // kosong
@@ -685,7 +692,7 @@ class MarketplaceAndBookingTest extends TestCase
             'nomor_whatsapp' => '081298765432',
             'nama_instansi' => 'PT Pasundan Investama Mandiri',
             'jabatan_pemohon' => 'Direktur Utama',
-            'nik_atau_nib' => '0129876543210',
+            ...$this->identityFields('badan_usaha'),
             'rencana_peruntukan' => 'Pengembangan Kantor Cabang',
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'sekaligus',
@@ -708,7 +715,7 @@ class MarketplaceAndBookingTest extends TestCase
             'tipe_pemohon' => 'perorangan',
             'nama_pemohon' => 'Dedi Pribadi',
             'nomor_whatsapp' => '081311223344',
-            'nik_atau_nib' => '3273112233445566',
+            ...$this->identityFields('perorangan'),
             'rencana_peruntukan' => 'Usaha Percetakan dan Sablon',
             'durasi_sewa_tahun' => 1,
             'skema_pembayaran' => 'sekaligus',
@@ -843,6 +850,7 @@ class MarketplaceAndBookingTest extends TestCase
             'asset_id' => $asset->id,
             'user_id' => $userIndividu->id,
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Ahmad Individu',
             'nama_instansi' => 'Perorangan',
             'nomor_whatsapp' => '081333444555',
@@ -877,6 +885,7 @@ class MarketplaceAndBookingTest extends TestCase
             'asset_id' => $asset->id,
             'user_id' => $userBisnis->id,
             'tipe_pemohon' => 'badan_usaha',
+            ...$this->identityFields('badan_usaha'),
             'nama_pemohon' => 'PT Harapan Bangsa',
             'nama_instansi' => 'PT Harapan Bangsa Mandiri',
             'nomor_whatsapp' => '081999777666',

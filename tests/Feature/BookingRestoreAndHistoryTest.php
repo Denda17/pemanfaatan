@@ -13,11 +13,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\TestCase;
 
 class BookingRestoreAndHistoryTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
 
     protected function tearDown(): void
     {
@@ -40,6 +42,7 @@ class BookingRestoreAndHistoryTest extends TestCase
             'email' => 'uji.'.uniqid().'@example.test',
             'nomor_whatsapp' => '081234567890',
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'durasi_sewa_tahun' => 2,
             'skema_pembayaran' => 'sekaligus',
             'status' => $status,
@@ -220,6 +223,7 @@ class BookingRestoreAndHistoryTest extends TestCase
 
         $form = [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Pemohon Ulang',
             'nomor_whatsapp' => '081234567890',
             'rencana_peruntukan' => 'Usaha kuliner',

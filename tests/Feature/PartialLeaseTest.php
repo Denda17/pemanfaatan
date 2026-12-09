@@ -10,11 +10,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\TestCase;
 
 class PartialLeaseTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
 
     private User $applicant;
 
@@ -46,6 +48,7 @@ class PartialLeaseTest extends TestCase
     {
         return array_merge([
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Pemohon Sebagian',
             'nomor_whatsapp' => '081234567890',
             'rencana_peruntukan' => 'Parkir dan kios kecil',

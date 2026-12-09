@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
@@ -25,6 +26,7 @@ use Tests\TestCase;
 class PartialLeaseCapacityTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
     use SettlesFirstPayment;
 
     protected function setUp(): void
@@ -67,6 +69,7 @@ class PartialLeaseCapacityTest extends TestCase
             'email' => $user->email,
             'nomor_whatsapp' => '081234567890',
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_instansi' => 'Perorangan',
             'rencana_peruntukan' => 'Usaha',
             'durasi_sewa_tahun' => 1,
@@ -125,6 +128,7 @@ class PartialLeaseCapacityTest extends TestCase
     {
         return $this->actingAs($user)->post(route('booking.store', $asset->slug), array_filter([
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Pendatang Baru',
             'nomor_whatsapp' => '081234567890',
             'rencana_peruntukan' => 'Usaha',

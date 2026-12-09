@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
@@ -29,6 +30,7 @@ use Tests\TestCase;
 class BeautyContestFullFlowTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
     use SettlesFirstPayment;
 
     private User $admin;
@@ -70,6 +72,7 @@ class BeautyContestFullFlowTest extends TestCase
 
         $this->post(route('booking.store', $asset->slug), [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => $name,
             'nomor_whatsapp' => '081234567890',
             'rencana_peruntukan' => 'Usaha kuliner '.$name,

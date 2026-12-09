@@ -67,11 +67,23 @@ class BookingController extends Controller
             return back()->with('error', $this->duplicateBookingMessage($existingBooking));
         }
 
+        $request->merge(collect(array_keys(Booking::IDENTITY_FIELDS))
+            ->mapWithKeys(fn (string $field): array => [$field => Booking::digitsOnly($request->input($field))])
+            ->all());
+
+        $identityRules = collect(Booking::IDENTITY_FIELDS)
+            ->mapWithKeys(fn (array $meta, string $field): array => [$field => [
+                'nullable',
+                Rule::requiredIf(fn () => in_array($field, Booking::requiredIdentityFields($request->input('tipe_pemohon')), true)),
+                Booking::identityLengthRule($field),
+            ]])
+            ->all();
+
         $validated = $request->validate([
             'tipe_pemohon' => 'required|in:perorangan,badan_usaha',
             'nama_pemohon' => 'required|string|max:255',
             'nomor_whatsapp' => 'required|string|min:9|max:20',
-            'nik_atau_nib' => 'nullable|string|max:100',
+            ...$identityRules,
             'nama_instansi' => [
                 'nullable',
                 'string',
@@ -103,6 +115,7 @@ class BookingController extends Controller
                 'max:20480',
             ],
         ], [
+            ...Booking::identityRequiredMessages(),
             'tipe_pemohon.required' => 'Pilih kategori pemohon sewa (Perorangan atau Badan Usaha).',
             'tipe_pemohon.in' => 'Kategori pemohon tidak valid.',
             'nama_pemohon.required' => 'Nama lengkap pemohon / penanggung jawab wajib diisi.',
@@ -169,7 +182,10 @@ class BookingController extends Controller
                     'user_id' => $user?->id,
                     'tipe_pemohon' => $validated['tipe_pemohon'],
                     'nama_pemohon' => $validated['nama_pemohon'],
-                    'nik_atau_nib' => $validated['nik_atau_nib'] ?? ($user?->nik ?? $user?->nib),
+                    'nik' => $isBadanUsaha ? null : ($validated['nik'] ?? null),
+                    'nib' => $isBadanUsaha ? ($validated['nib'] ?? null) : null,
+                    'npwp' => $isBadanUsaha ? ($validated['npwp'] ?? null) : null,
+                    'nik_penanggung_jawab' => $isBadanUsaha ? ($validated['nik_penanggung_jawab'] ?? null) : null,
                     'nama_instansi' => $isBadanUsaha ? $validated['nama_instansi'] : 'Perorangan',
                     'jabatan_pemohon' => $isBadanUsaha ? ($validated['jabatan_pemohon'] ?? 'Pimpinan / Penanggung Jawab') : 'Pemohon Perseorangan',
                     'nomor_whatsapp' => $validated['nomor_whatsapp'],

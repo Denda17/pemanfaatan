@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
@@ -24,6 +25,7 @@ use Tests\TestCase;
 class LeaseExpiryReleaseTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
     use SettlesFirstPayment;
 
     private User $applicant;
@@ -69,6 +71,7 @@ class LeaseExpiryReleaseTest extends TestCase
             'email' => ($applicant ?? $this->applicant)->email,
             'nomor_whatsapp' => '081234567890',
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_instansi' => 'Perorangan',
             'rencana_peruntukan' => 'Usaha kuliner',
             'durasi_sewa_tahun' => 1,
@@ -181,6 +184,7 @@ class LeaseExpiryReleaseTest extends TestCase
         $this->actingAs($newcomer)
             ->post(route('booking.store', $asset->slug), [
                 'tipe_pemohon' => 'perorangan',
+                ...$this->identityFields('perorangan'),
                 'nama_pemohon' => 'Penyewa Baru',
                 'nomor_whatsapp' => '081200000001',
                 'rencana_peruntukan' => 'Kios minuman',
@@ -214,6 +218,7 @@ class LeaseExpiryReleaseTest extends TestCase
         $this->actingAs($newcomer)
             ->post(route('booking.store', $asset->slug), [
                 'tipe_pemohon' => 'perorangan',
+                ...$this->identityFields('perorangan'),
                 'nama_pemohon' => 'Penyewa Baru',
                 'nomor_whatsapp' => '081200000001',
                 'rencana_peruntukan' => 'Kios minuman',
@@ -236,6 +241,7 @@ class LeaseExpiryReleaseTest extends TestCase
         $this->actingAs($this->applicant)
             ->post(route('booking.store', $asset->slug), [
                 'tipe_pemohon' => 'perorangan',
+                ...$this->identityFields('perorangan'),
                 'nama_pemohon' => 'Pemohon Uji',
                 'nomor_whatsapp' => '081234567890',
                 'rencana_peruntukan' => 'Perpanjangan usaha',

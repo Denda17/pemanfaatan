@@ -9,11 +9,13 @@ use App\Models\Booking;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\TestCase;
 
 class BookingDeadlineAndAntiSpamTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
 
     protected function createAsset(array $attributes = []): Asset
     {
@@ -44,6 +46,7 @@ class BookingDeadlineAndAntiSpamTest extends TestCase
 
         $response = $this->actingAs($applicant1, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Ahmad Peminat 1',
             'nomor_whatsapp' => '081211112222',
             'rencana_peruntukan' => 'Usaha Kafe',
@@ -81,6 +84,7 @@ class BookingDeadlineAndAntiSpamTest extends TestCase
         // Pemohon 1 mendaftar pada hari Senin
         $this->actingAs($applicant1, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Peminat Pertama',
             'nomor_whatsapp' => '081211112222',
             'rencana_peruntukan' => 'Usaha A',
@@ -96,6 +100,7 @@ class BookingDeadlineAndAntiSpamTest extends TestCase
         // Pemohon 2 mendaftar pada hari Kamis
         $response = $this->actingAs($applicant2, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Peminat Kedua',
             'nomor_whatsapp' => '081333334444',
             'rencana_peruntukan' => 'Usaha B',
@@ -122,6 +127,7 @@ class BookingDeadlineAndAntiSpamTest extends TestCase
         // Pengajuan pertama
         $this->actingAs($applicant, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Peminat Setia',
             'nomor_whatsapp' => '081211112222',
             'rencana_peruntukan' => 'Usaha Pertama',
@@ -132,6 +138,7 @@ class BookingDeadlineAndAntiSpamTest extends TestCase
         // Pengajuan kedua oleh pemohon yang sama pada objek yang sama
         $dupResponse = $this->actingAs($applicant, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Peminat Setia (Spam)',
             'nomor_whatsapp' => '081211112222',
             'rencana_peruntukan' => 'Usaha Kedua Spam',
@@ -160,6 +167,7 @@ class BookingDeadlineAndAntiSpamTest extends TestCase
         // Peminat 1 daftar
         $this->actingAs($applicant1, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Peminat Pertama',
             'nomor_whatsapp' => '081211112222',
             'rencana_peruntukan' => 'Usaha A',
@@ -175,6 +183,7 @@ class BookingDeadlineAndAntiSpamTest extends TestCase
         // Peminat lain mencoba submit setelah deadline
         $telatResponse = $this->actingAs($applicantTelat, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Peminat Terlambat',
             'nomor_whatsapp' => '081999998888',
             'rencana_peruntukan' => 'Usaha Telat',

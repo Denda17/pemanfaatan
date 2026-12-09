@@ -114,6 +114,14 @@ class BookingResource extends Resource
     public const CREATABLE_STATUSES = ['pending', 'document_review'];
 
     /**
+     * Identitas pemohon wajib selama permohonan masih aktif; permohonan tertutup lama tetap dapat diedit tanpa identitas.
+     */
+    public static function identityRequired(?string $status): bool
+    {
+        return ! in_array($status, [...Booking::CLOSED_STATUSES, 'contract_signed'], true);
+    }
+
+    /**
      * Pilihan status: status saat ini ditambah tujuan yang diizinkan alur kerja.
      *
      * @return array<string, string>
@@ -244,10 +252,49 @@ class BookingResource extends Resource
                                             ->label('Nama Badan Usaha / Koperasi / Perorangan')
                                             ->maxLength(255),
 
-                                        Forms\Components\TextInput::make('nik_atau_nib')
-                                            ->label('NIK / NIB Pemohon (Data Pribadi)')
-                                            ->helperText('Dilindungi UU PDP No. 27/2022.')
-                                            ->maxLength(255),
+                                        Forms\Components\TextInput::make('nik')
+                                            ->label('NIK Pemohon (KTP)')
+                                            ->helperText('Angka saja (16 digit); titik, spasi, atau strip diabaikan. Dilindungi UU PDP No. 27/2022.')
+                                            ->inputMode('numeric')
+                                            ->visible(fn (Forms\Get $get): bool => $get('tipe_pemohon') !== 'badan_usaha')
+                                            ->required(fn (Forms\Get $get): bool => $get('tipe_pemohon') !== 'badan_usaha' && static::identityRequired($get('status')))
+                                            ->rules([fn (): \Closure => Booking::identityLengthRule('nik')])
+                                            ->dehydrateStateUsing(fn (?string $state): ?string => Booking::digitsOnly($state))
+                                            ->dehydratedWhenHidden(false)
+                                            ->validationMessages(['required' => Booking::identityRequiredMessages()['nik.required']]),
+
+                                        Forms\Components\TextInput::make('nib')
+                                            ->label('NIB Perusahaan')
+                                            ->helperText('Angka saja (13 digit); titik, spasi, atau strip diabaikan. Dilindungi UU PDP No. 27/2022.')
+                                            ->inputMode('numeric')
+                                            ->visible(fn (Forms\Get $get): bool => $get('tipe_pemohon') === 'badan_usaha')
+                                            ->required(fn (Forms\Get $get): bool => $get('tipe_pemohon') === 'badan_usaha' && static::identityRequired($get('status')))
+                                            ->rules([fn (): \Closure => Booking::identityLengthRule('nib')])
+                                            ->dehydrateStateUsing(fn (?string $state): ?string => Booking::digitsOnly($state))
+                                            ->dehydratedWhenHidden(false)
+                                            ->validationMessages(['required' => Booking::identityRequiredMessages()['nib.required']]),
+
+                                        Forms\Components\TextInput::make('npwp')
+                                            ->label('NPWP Perusahaan')
+                                            ->helperText('Angka saja (15 atau 16 digit); titik, spasi, atau strip diabaikan. Dilindungi UU PDP No. 27/2022.')
+                                            ->inputMode('numeric')
+                                            ->visible(fn (Forms\Get $get): bool => $get('tipe_pemohon') === 'badan_usaha')
+                                            ->required(fn (Forms\Get $get): bool => $get('tipe_pemohon') === 'badan_usaha' && static::identityRequired($get('status')))
+                                            ->rules([fn (): \Closure => Booking::identityLengthRule('npwp')])
+                                            ->dehydrateStateUsing(fn (?string $state): ?string => Booking::digitsOnly($state))
+                                            ->dehydratedWhenHidden(false)
+                                            ->validationMessages(['required' => Booking::identityRequiredMessages()['npwp.required']]),
+
+                                        Forms\Components\TextInput::make('nik_penanggung_jawab')
+                                            ->label('NIK Penanggung Jawab')
+                                            ->helperText('Angka saja (16 digit); titik, spasi, atau strip diabaikan. Dilindungi UU PDP No. 27/2022.')
+                                            ->inputMode('numeric')
+                                            ->visible(fn (Forms\Get $get): bool => $get('tipe_pemohon') === 'badan_usaha')
+                                            ->required(fn (Forms\Get $get): bool => $get('tipe_pemohon') === 'badan_usaha' && static::identityRequired($get('status')))
+                                            ->rules([fn (): \Closure => Booking::identityLengthRule('nik_penanggung_jawab')])
+                                            ->dehydrateStateUsing(fn (?string $state): ?string => Booking::digitsOnly($state))
+                                            ->dehydratedWhenHidden(false)
+                                            ->validationMessages(['required' => Booking::identityRequiredMessages()['nik_penanggung_jawab.required']]),
 
                                         Forms\Components\TextInput::make('nomor_whatsapp')
                                             ->label('Nomor WhatsApp Aktif')

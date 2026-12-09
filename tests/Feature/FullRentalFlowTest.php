@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
@@ -29,6 +30,7 @@ use Tests\TestCase;
 class FullRentalFlowTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
     use SettlesFirstPayment;
 
     private User $admin;
@@ -75,6 +77,7 @@ class FullRentalFlowTest extends TestCase
     {
         return array_merge([
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Peminat Alur',
             'nomor_whatsapp' => '081234567890',
             'rencana_peruntukan' => 'Usaha kuliner',

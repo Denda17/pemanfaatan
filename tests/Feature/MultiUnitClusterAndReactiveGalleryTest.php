@@ -7,11 +7,13 @@ use App\Models\AssetUnit;
 use App\Models\Booking;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\TestCase;
 
 class MultiUnitClusterAndReactiveGalleryTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
 
     private function createMultiUnitAsset(): Asset
     {
@@ -100,6 +102,7 @@ class MultiUnitClusterAndReactiveGalleryTest extends TestCase
         $uniquePhone = '089911223344';
         $response = $this->actingAs($user, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Budi Santoso',
             'nomor_whatsapp' => $uniquePhone,
             'rencana_peruntukan' => 'Toko Retail Pakaian',
@@ -129,6 +132,7 @@ class MultiUnitClusterAndReactiveGalleryTest extends TestCase
         // Ajukan booking 2 unit ruko sekaligus (sewa gandeng)
         $response = $this->actingAs($user, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'badan_usaha',
+            ...$this->identityFields('badan_usaha'),
             'nama_pemohon' => 'Hendra Gunawan',
             'nomor_whatsapp' => '081987654321',
             'nama_instansi' => 'PT Parahyangan Niaga',
@@ -168,6 +172,7 @@ class MultiUnitClusterAndReactiveGalleryTest extends TestCase
         // Pemohon 1 mem-booking Unit A
         $this->actingAs($user1, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Pemohon Satu',
             'nomor_whatsapp' => '081111111111',
             'rencana_peruntukan' => 'Usaha Percetakan',
@@ -179,6 +184,7 @@ class MultiUnitClusterAndReactiveGalleryTest extends TestCase
         // Pemohon 2 mem-booking Unit B (harus sukses, tidak terblokir oleh booking Unit A)
         $resUser2 = $this->actingAs($user2, 'web')->post('/aset/'.$asset->slug.'/booking', [
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Pemohon Dua',
             'nomor_whatsapp' => '082222222222',
             'rencana_peruntukan' => 'Kedai Kopi',

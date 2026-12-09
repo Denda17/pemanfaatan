@@ -12,11 +12,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\TestCase;
 
 class BookingConcurrencySafetyTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesApplicantIdentity;
 
     protected function tearDown(): void
     {
@@ -60,6 +62,7 @@ class BookingConcurrencySafetyTest extends TestCase
     {
         return array_merge([
             'tipe_pemohon' => 'perorangan',
+            ...$this->identityFields('perorangan'),
             'nama_pemohon' => 'Pemohon Uji',
             'nomor_whatsapp' => '081234567890',
             'rencana_peruntukan' => 'Usaha kuliner',
