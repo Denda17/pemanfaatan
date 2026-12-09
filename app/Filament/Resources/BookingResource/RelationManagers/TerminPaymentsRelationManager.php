@@ -38,7 +38,9 @@ class TerminPaymentsRelationManager extends RelationManager
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-content::-webkit-scrollbar-track { background: #f3f4f6; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-content::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 7px; border: 3px solid #f3f4f6; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell { padding: .5rem .5rem; }
-                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell-label { font-size: .6875rem; line-height: 1rem; white-space: normal; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-table { width: max-content; min-width: 100%; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell, .fi-ta:has(.termin-kasda-marker) .fi-ta-cell { white-space: nowrap; }
+                    .fi-ta:has(.termin-kasda-marker) .fi-ta-header-cell-label { font-size: .6875rem; line-height: 1rem; white-space: nowrap; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-cell > * { padding-left: .5rem; padding-right: .5rem; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-text-item-label { font-size: .75rem; line-height: 1.1rem; }
                     .fi-ta:has(.termin-kasda-marker) .fi-ta-text .text-sm { font-size: .6875rem; line-height: 1rem; }
@@ -466,8 +468,10 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->send();
                     }),
 
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\DeleteAction::make(),
+                ])->label('Lainnya'),
             ])
             ->headerActions([
                 Tables\Actions\CreateAction::make()
