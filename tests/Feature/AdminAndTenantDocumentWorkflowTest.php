@@ -60,11 +60,6 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
                 'diunggah_oleh' => 'admin',
                 'kategori' => 'administrasi',
             ],
-            'REQ_PEMBERITAHUAN_PEMBAYARAN' => [
-                'nama' => 'Surat Pemberitahuan Pembayaran',
-                'diunggah_oleh' => 'admin',
-                'kategori' => 'administrasi',
-            ],
             'REQ_PERJANJIAN_SEWA' => [
                 'nama' => 'Perjanjian Sewa',
                 'diunggah_oleh' => 'admin',
@@ -85,6 +80,13 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
     {
         // Bukti setor kini hanya lewat setoran termin (BookingPayment), bukan berkas persyaratan.
         $this->assertNull(BookingRequirement::where('kode', 'REQ_BUKTI_BAYAR')->first());
+    }
+
+    public function test_payment_notice_is_no_longer_a_document_requirement(): void
+    {
+        // Surat Pemberitahuan Pembayaran kini hanya lewat baris BookingPayment (kode billing).
+        $this->assertNull(BookingRequirement::where('kode', 'REQ_PEMBERITAHUAN_PEMBAYARAN')->first());
+        $this->assertNotContains('REQ_PEMBERITAHUAN_PEMBAYARAN', BookingRequirement::APPLICANT_ACCESSIBLE_ADMIN_CODES);
     }
 
     public function test_mitra_cannot_upload_admin_dossier_documents(): void
@@ -116,7 +118,6 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
             'REQ_BA_NEGOSIASI',
             'REQ_FASILITASI_KEPGUB',
             'REQ_KEPUTUSAN_GUBERNUR',
-            'REQ_PEMBERITAHUAN_PEMBAYARAN',
             'REQ_PERJANJIAN_SEWA',
         ];
 
@@ -195,12 +196,12 @@ class AdminAndTenantDocumentWorkflowTest extends TestCase
         $response = $this->actingAs($user, 'web')->get('/status-booking/'.$booking->kode_booking);
 
         $response->assertStatus(200);
-        $response->assertSee('Berkas Administrasi &amp; Penetapan Sewa (7 Dokumen)', false);
+        $response->assertSee('Berkas Administrasi &amp; Penetapan Sewa (6 Dokumen)', false);
         $response->assertSee('Laporan Penilaian (notdin dan laporan)');
         $response->assertSee('Berita Acara Negosiasi');
         $response->assertSee('Surat Permohonan Fasilitasi Kepgub');
         $response->assertSee('Keputusan Gubernur');
-        $response->assertSee('Surat Pemberitahuan Pembayaran');
+        $response->assertDontSee('tata cara pembayaran, nomor rekening Kas Daerah');
         $response->assertDontSee('Bukti Bayar (oleh mitra)');
         $response->assertSee('Perjanjian Sewa');
 

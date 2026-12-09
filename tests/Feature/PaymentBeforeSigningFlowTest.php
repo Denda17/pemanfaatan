@@ -124,6 +124,8 @@ class PaymentBeforeSigningFlowTest extends TestCase
             ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
             ->callTableAction('terbitkan_kode_bayar', $payment, data: [
                 'kode_pembayaran' => 'BILL-0001',
+                'nomor_surat' => '900/123/UPTD',
+                'tanggal_surat' => '2026-12-09',
                 'kode_bayar_file_path' => UploadedFile::fake()->create('surat-pemberitahuan.pdf', 50, 'application/pdf'),
             ])
             ->assertHasNoTableActionErrors();
@@ -248,6 +250,40 @@ class PaymentBeforeSigningFlowTest extends TestCase
         }
     }
 
+    public function test_the_first_billing_code_requires_the_letter_number_and_date(): void
+    {
+        $booking = $this->approvedBooking('sekaligus');
+        $this->requestCode($booking);
+        $payment = BookingPayment::where('booking_id', $booking->id)->firstOrFail();
+
+        Livewire::actingAs($this->admin())
+            ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
+            ->callTableAction('terbitkan_kode_bayar', $payment, data: [
+                'kode_pembayaran' => 'BILL-0001',
+                'kode_bayar_file_path' => UploadedFile::fake()->create('surat.pdf', 50, 'application/pdf'),
+            ])
+            ->assertHasTableActionErrors(['nomor_surat' => 'required', 'tanggal_surat' => 'required']);
+
+        $this->assertSame('kode_diminta', $payment->fresh()->status_pembayaran);
+    }
+
+    public function test_letter_number_and_date_are_saved_and_shown_to_the_applicant(): void
+    {
+        $booking = $this->approvedBooking('sekaligus');
+        $this->requestCode($booking);
+        $payment = BookingPayment::where('booking_id', $booking->id)->firstOrFail();
+
+        $issued = $this->issueCode($booking);
+
+        $this->assertSame('900/123/UPTD', $issued->nomor_surat);
+        $this->assertSame('2026-12-09', $issued->tanggal_surat->toDateString());
+
+        $this->actingAs($booking->user)
+            ->get(route('booking.status', $booking->kode_booking))
+            ->assertOk()
+            ->assertSee('Surat Pemberitahuan Pembayaran No. 900/123/UPTD tanggal 09 Desember 2026');
+    }
+
     public function test_the_first_billing_code_requires_the_payment_notice_letter(): void
     {
         $booking = $this->approvedBooking('sekaligus');
@@ -256,7 +292,7 @@ class PaymentBeforeSigningFlowTest extends TestCase
 
         Livewire::actingAs($this->admin())
             ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
-            ->callTableAction('terbitkan_kode_bayar', $payment, data: ['kode_pembayaran' => 'BILL-0001'])
+            ->callTableAction('terbitkan_kode_bayar', $payment, data: ['kode_pembayaran' => 'BILL-0001', 'nomor_surat' => '1/A', 'tanggal_surat' => '2026-12-09'])
             ->assertHasTableActionErrors(['kode_bayar_file_path' => 'required']);
 
         $this->assertSame('kode_diminta', $payment->fresh()->status_pembayaran);

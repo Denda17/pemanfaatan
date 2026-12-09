@@ -38,7 +38,7 @@ class PaymentActionRequiredAdminNotification extends Notification implements Sho
         $termin = "Termin ke-{$this->payment->termin_ke}";
 
         $task = $this->paymentStatus === 'kode_diminta'
-            ? "Pemohon meminta kode bayar untuk {$termin}. Mohon terbitkan kode pembayaran."
+            ? "Pemohon meminta Surat Pemberitahuan Pembayaran (Kode Billing) untuk {$termin}. Mohon unggah suratnya."
             : "Pemohon mengunggah bukti bayar {$termin}. Mohon diverifikasi.";
 
         return (new MailMessage)

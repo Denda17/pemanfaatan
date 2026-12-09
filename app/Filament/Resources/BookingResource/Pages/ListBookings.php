@@ -64,7 +64,7 @@ class ListBookings extends ListRecords
                 ->badgeColor('purple')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'beauty_contest')),
 
-            'minta_kode_bayar' => Tab::make('Minta Kode Bayar')
+            'minta_kode_bayar' => Tab::make('Minta Surat Pembayaran')
                 ->icon('heroicon-m-qr-code')
                 ->badge($mintaKodeCount > 0 ? $mintaKodeCount : null)
                 ->badgeColor('info')

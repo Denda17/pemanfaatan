@@ -129,7 +129,7 @@ class EventTimeNotificationTest extends TestCase
             ->all();
 
         $this->assertCount(2, $lines);
-        $this->assertStringContainsString('Kode bayar', $lines[0]);
+        $this->assertStringContainsString('Surat Pemberitahuan Pembayaran', $lines[0]);
         $this->assertStringContainsString('lunas', $lines[1]);
     }
 

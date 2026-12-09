@@ -112,6 +112,13 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->label('Kode Pembayaran / Billing Kasda')
                     ->maxLength(100),
 
+                Forms\Components\TextInput::make('nomor_surat')
+                    ->label('Nomor Surat Pemberitahuan Pembayaran')
+                    ->maxLength(100),
+
+                Forms\Components\DatePicker::make('tanggal_surat')
+                    ->label('Tanggal Surat Pemberitahuan Pembayaran'),
+
                 Forms\Components\FileUpload::make('kode_bayar_file_path')
                     ->label('Surat Pemberitahuan Pembayaran (PDF/Gambar)')
                     ->disk('local')
@@ -214,6 +221,13 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->searchable()
                     ->copyable(),
 
+                Tables\Columns\TextColumn::make('nomor_surat')
+                    ->label('No. Surat Pemberitahuan')
+                    ->description(fn (BookingPayment $record): ?string => $record->tanggal_surat?->format('d/m/Y'))
+                    ->placeholder('-')
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 Tables\Columns\TextColumn::make('nomor_sts')
                     ->label('Nomor STS / NTPD')
                     ->placeholder('-')
@@ -240,8 +254,8 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'lunas' => 'Lunas Kasda',
                         'pending_verifikasi' => 'Menunggu Verifikasi',
-                        'kode_diminta' => 'Minta Kode Bayar',
-                        'kode_terbit' => 'Kode Bayar Terbit',
+                        'kode_diminta' => 'Minta Surat Pembayaran',
+                        'kode_terbit' => 'Surat Pembayaran Terbit',
                         'ditolak' => 'Ditolak / Revisi',
                         default => 'Belum Bayar',
                     }),
@@ -253,7 +267,7 @@ class TerminPaymentsRelationManager extends RelationManager
             ])
             ->actions([
                 Tables\Actions\Action::make('terbitkan_kode_bayar')
-                    ->label(fn (BookingPayment $record): string => $record->hasIssuedPaymentCode() ? 'Perbarui Kode Bayar' : 'Upload Kode Bayar')
+                    ->label(fn (BookingPayment $record): string => $record->hasIssuedPaymentCode() ? 'Perbarui Surat Pemberitahuan Pembayaran (Kode Billing)' : 'Unggah Surat Pemberitahuan Pembayaran (Kode Billing)')
                     ->icon('heroicon-o-qr-code')
                     ->color('info')
                     ->visible(fn (BookingPayment $record): bool => $record->status_pembayaran !== 'lunas')
@@ -263,6 +277,17 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->default($record->kode_pembayaran)
                             ->placeholder('Contoh: 8801234567890')
                             ->maxLength(100),
+
+                        Forms\Components\TextInput::make('nomor_surat')
+                            ->label('Nomor Surat Pemberitahuan Pembayaran')
+                            ->required((int) $record->termin_ke === 1)
+                            ->default($record->nomor_surat)
+                            ->maxLength(100),
+
+                        Forms\Components\DatePicker::make('tanggal_surat')
+                            ->label('Tanggal Surat Pemberitahuan Pembayaran')
+                            ->required((int) $record->termin_ke === 1)
+                            ->default($record->tanggal_surat),
 
                         Forms\Components\FileUpload::make('kode_bayar_file_path')
                             ->label((int) $record->termin_ke === 1 ? 'Surat Pemberitahuan Pembayaran (PDF/Gambar)' : 'Surat Pemberitahuan Pembayaran (Opsional)')
@@ -313,8 +338,8 @@ class TerminPaymentsRelationManager extends RelationManager
 
                         if (empty($data['kode_pembayaran']) && empty($data['kode_bayar_file_path'])) {
                             Notification::make()
-                                ->title('Kode Bayar Belum Diisi')
-                                ->body('Harap isi teks Kode Pembayaran atau unggah file kode bayar.')
+                                ->title('Kode Billing Belum Diisi')
+                                ->body('Harap isi Kode Billing atau unggah Surat Pemberitahuan Pembayaran.')
                                 ->danger()
                                 ->send();
 
@@ -325,6 +350,8 @@ class TerminPaymentsRelationManager extends RelationManager
                             'kode_pembayaran' => $data['kode_pembayaran'] ?? $record->kode_pembayaran,
                             'kode_bayar_file_path' => $data['kode_bayar_file_path'] ?? $record->kode_bayar_file_path,
                             'kode_bayar_file_name' => ! empty($data['kode_bayar_file_path']) ? basename($data['kode_bayar_file_path']) : $record->kode_bayar_file_name,
+                            'nomor_surat' => $data['nomor_surat'] ?? $record->nomor_surat,
+                            'tanggal_surat' => $data['tanggal_surat'] ?? $record->tanggal_surat,
                             'tanggal_jatuh_tempo' => $data['tanggal_jatuh_tempo'] ?? $record->tanggal_jatuh_tempo,
                             'nominal_kewajiban' => $data['nominal_kewajiban'] ?? $record->nominal_kewajiban,
                             'catatan' => $data['catatan'] ?? $record->catatan,
@@ -333,8 +360,8 @@ class TerminPaymentsRelationManager extends RelationManager
                         ]);
 
                         Notification::make()
-                            ->title('Kode Pembayaran Diterbitkan')
-                            ->body('Kode pembayaran dan surat pemberitahuan pembayaran ('.static::terminLabel($record).') telah tersedia untuk penyewa.')
+                            ->title('Surat Pemberitahuan Pembayaran Diunggah')
+                            ->body('Surat Pemberitahuan Pembayaran (Kode Billing) ('.static::terminLabel($record).') telah tersedia untuk penyewa.')
                             ->success()
                             ->send();
                     }),

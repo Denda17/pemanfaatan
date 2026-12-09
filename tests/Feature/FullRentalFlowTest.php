@@ -285,6 +285,8 @@ class FullRentalFlowTest extends TestCase
 
         $manager()->callTableAction('terbitkan_kode_bayar', $payment, data: [
             'kode_pembayaran' => 'BILL-0001',
+            'nomor_surat' => '900/123/UPTD',
+            'tanggal_surat' => '2026-12-09',
             'kode_bayar_file_path' => UploadedFile::fake()->create('surat-pemberitahuan.pdf', 50, 'application/pdf'),
         ])->assertHasNoTableActionErrors();
 

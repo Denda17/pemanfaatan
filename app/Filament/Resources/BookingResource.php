@@ -79,7 +79,7 @@ class BookingResource extends Resource
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Jumlah pengajuan, berkas, atau permintaan kode bayar yang menunggu tindak lanjut UPTD';
+        return 'Jumlah pengajuan, berkas, atau permintaan Surat Pemberitahuan Pembayaran (Kode Billing) yang menunggu tindak lanjut UPTD';
     }
 
     /**
@@ -184,7 +184,7 @@ class BookingResource extends Resource
                                             ->required()
                                             ->live()
                                             ->helperText(fn ($get) => $get('skema_pembayaran') === 'bertahap'
-                                                ? 'Termin 1 wajib lunas sebelum tanda tangan PKS. Termin ke-2 dst. menggunakan fitur Kode Bayar.'
+                                                ? 'Termin 1 wajib lunas sebelum tanda tangan PKS. Termin ke-2 dst. menggunakan Surat Pemberitahuan Pembayaran (Kode Billing).'
                                                 : 'Pelunasan 100% penuh di awal sebelum penandatanganan naskah PKS.'),
 
                                         Forms\Components\Textarea::make('rencana_peruntukan')

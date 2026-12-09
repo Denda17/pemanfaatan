@@ -37,7 +37,7 @@ class PaymentStatusChangedNotification extends Notification implements ShouldQue
         $termin = "Termin ke-{$this->payment->termin_ke}";
 
         $line = match ($this->paymentStatus) {
-            'kode_terbit' => "Kode bayar untuk {$termin} telah terbit. Silakan lakukan pembayaran dan unggah bukti setor.",
+            'kode_terbit' => "Surat Pemberitahuan Pembayaran (Kode Billing) untuk {$termin} telah terbit. Silakan lakukan pembayaran dan unggah bukti setor.",
             'lunas' => "Pembayaran {$termin} telah diverifikasi dan dinyatakan lunas.",
             'ditolak' => "Bukti pembayaran {$termin} perlu diperbaiki. Silakan periksa catatan petugas dan unggah ulang.",
             default => "Status pembayaran {$termin} diperbarui: {$this->paymentStatusLabel}.",

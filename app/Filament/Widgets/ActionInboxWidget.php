@@ -17,7 +17,7 @@ class ActionInboxWidget extends BaseWidget
 
     protected ?string $heading = 'Antrian Tindakan Prioritas UPTD';
 
-    protected ?string $description = 'Klik kartu di bawah untuk langsung memproses pengajuan, berkas, atau permintaan kode bayar yang menunggu tindakan.';
+    protected ?string $description = 'Klik kartu di bawah untuk langsung memproses pengajuan, berkas, atau permintaan Surat Pemberitahuan Pembayaran (Kode Billing) yang menunggu tindakan.';
 
     protected function getColumns(): int
     {
@@ -60,7 +60,7 @@ class ActionInboxWidget extends BaseWidget
                 ->color($totalVerificationQueue > 0 ? 'warning' : 'success')
                 ->url(BookingResource::getUrl('index', ['activeTab' => $newBookingsCount > 0 ? 'baru' : 'perlu_verifikasi'])),
 
-            Stat::make('Permintaan Kode Bayar Termin', (string) $requestedCodesCount)
+            Stat::make('Permintaan Surat Pemberitahuan Pembayaran', (string) $requestedCodesCount)
                 ->description(
                     $requestedCodesCount > 0
                         ? 'Penyewa menunggu kode billing UPTD'

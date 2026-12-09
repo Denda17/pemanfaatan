@@ -96,7 +96,7 @@ class LatestBookingsWidget extends BaseWidget
                     ->label('Tindakan Admin')
                     ->state(function (Booking $record): string {
                         if (($record->requested_codes_count ?? 0) > 0) {
-                            return 'Upload Kode Bayar';
+                            return 'Unggah Surat Pemberitahuan Pembayaran';
                         }
                         if (($record->pending_payments_count ?? 0) > 0) {
                             return 'Sahkan Bukti Setor';
@@ -115,7 +115,7 @@ class LatestBookingsWidget extends BaseWidget
                     })
                     ->badge()
                     ->color(fn (string $state): string => match (true) {
-                        str_starts_with($state, 'Upload Kode') => 'info',
+                        str_starts_with($state, 'Unggah Surat') => 'info',
                         str_starts_with($state, 'Sahkan') || str_starts_with($state, 'Verifikasi') => 'warning',
                         str_contains($state, 'Seleksi') || str_contains($state, 'Pemenang') => 'purple',
                         default => 'gray',

@@ -29,7 +29,7 @@ class AdminPanelUxAndWorkflowTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Antrian Tindakan Prioritas UPTD');
-        $response->assertSee('Permintaan Kode Bayar Termin');
+        $response->assertSee('Permintaan Surat Pemberitahuan Pembayaran');
         $response->assertSee('Mode Layar TV');
         $response->assertSee('Lihat Portal Publik');
     }

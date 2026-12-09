@@ -649,9 +649,8 @@
                             'REQ_BA_NEGOSIASI' => '2',
                             'REQ_FASILITASI_KEPGUB' => '3',
                             'REQ_KEPUTUSAN_GUBERNUR' => '4',
-                            'REQ_PEMBERITAHUAN_PEMBAYARAN' => '5',
-                            'REQ_PERJANJIAN_SEWA' => '7',
-                            'REQ_ADDENDUM_PKS' => '7+',
+                            'REQ_PERJANJIAN_SEWA' => '5',
+                            'REQ_ADDENDUM_PKS' => '5+',
                         ];
                     @endphp
 
@@ -759,7 +758,7 @@
                             <div class="pt-6 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-black uppercase tracking-wider text-gray-800 border-t border-gray-200">
                                 <div class="flex items-center gap-2">
                                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
-                                    <span>3. Berkas Administrasi &amp; Penetapan Sewa (7 Dokumen)</span>
+                                    <span>3. Berkas Administrasi &amp; Penetapan Sewa (6 Dokumen)</span>
                                 </div>
                                 <span class="text-[10px] font-extrabold text-emerald-800 normal-case bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">Diinput Admin UPTD &amp; Khusus Bukti Bayar oleh Mitra</span>
                             </div>
@@ -815,10 +814,8 @@
                                                 <span class="text-[10px] text-gray-600 font-bold bg-gray-100 px-2 py-0.5 rounded-full border border-gray-200">3. Diinput Admin UPTD (Arsip Internal)</span>
                                             @elseif($req->kode === 'REQ_KEPUTUSAN_GUBERNUR')
                                                 <span class="text-[10px] text-blue-700 font-extrabold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">4. Diinput Admin UPTD (Dapat Diunduh)</span>
-                                            @elseif($req->kode === 'REQ_PEMBERITAHUAN_PEMBAYARAN')
-                                                <span class="text-[10px] text-amber-800 font-extrabold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">5. Diinput Admin UPTD (Dapat Diunduh)</span>
                                             @elseif($req->kode === 'REQ_PERJANJIAN_SEWA')
-                                                <span class="text-[10px] text-purple-700 font-extrabold bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">7. Diinput Admin UPTD (Dapat Diunduh)</span>
+                                                <span class="text-[10px] text-purple-700 font-extrabold bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">5. Diinput Admin UPTD (Dapat Diunduh)</span>
                                             @elseif($req->kode === 'REQ_ADDENDUM_PKS')
                                                 <span class="text-[10px] text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">Opsional &bull; Diinput Admin UPTD (Bisa &gt; 1 Berkas)</span>
                                             @elseif($req->is_required)
@@ -1266,6 +1263,8 @@
                                     $hasIssuedCode = $terminPayment?->hasIssuedPaymentCode() ?? false;
                                     $kodePembayaran = $terminPayment?->kode_pembayaran;
                                     $kodeBayarUrl = $terminPayment?->kode_bayar_file_url;
+                                    $nomorSurat = $terminPayment?->nomor_surat;
+                                    $tanggalSurat = $terminPayment?->tanggal_surat;
                                     $nominalKewajiban = $terminPayment?->nominal_kewajiban ?? ($t === 1 ? $booking->expectedFirstPayment() : null);
 
                                     $btnColorClass = match ($dueUrgency) {
@@ -1470,10 +1469,13 @@
                                                     </form>
                                                 @endif
                                             @else
-                                                @if($kodePembayaran || $kodeBayarUrl || $nominalKewajiban)
+                                                @if($kodePembayaran || $kodeBayarUrl || $nominalKewajiban || $nomorSurat)
                                                     <div class="mb-3 p-3 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-blue-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                                         <div class="space-y-0.5">
-                                                            <span class="text-[10px] font-black uppercase tracking-wider text-blue-700 block">Kode Pembayaran / Billing Resmi UPTD</span>
+                                                            <span class="text-[10px] font-black uppercase tracking-wider text-blue-700 block">Kode Billing Resmi UPTD</span>
+                                                            @if($nomorSurat || $tanggalSurat)
+                                                                <div class="text-[11px] font-semibold text-gray-700">Surat Pemberitahuan Pembayaran{{ $nomorSurat ? ' No. '.$nomorSurat : '' }}{{ $tanggalSurat ? ' tanggal '.$tanggalSurat->locale('id')->translatedFormat('d F Y') : '' }}</div>
+                                                            @endif
                                                             @if($kodePembayaran)
                                                                 <div class="font-mono text-sm font-black text-gray-900 select-all">{{ $kodePembayaran }}</div>
                                                             @endif

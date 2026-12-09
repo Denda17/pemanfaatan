@@ -139,18 +139,6 @@ class BookingRequirementSeeder extends Seeder
                 'urutan' => 12,
             ],
             [
-                'kode' => 'REQ_BUKTI_BAYAR',
-                'nama_persyaratan' => 'Bukti Setor PAD (STS Kas Daerah)',
-                'deskripsi' => 'Surat Tanda Setoran (STS) lunas ke Rekening Kas Umum Daerah (RKUD) Pemprov Jawa Barat.',
-                'kode' => 'REQ_PEMBERITAHUAN_PEMBAYARAN',
-                'nama_persyaratan' => 'Surat Pemberitahuan Pembayaran',
-                'deskripsi' => 'Surat resmi pemberitahuan tata cara pembayaran, nomor rekening Kas Daerah, dan batas waktu penyetoran sewa.',
-                'kategori' => 'administrasi',
-                'diunggah_oleh' => 'admin',
-                'is_required' => true,
-                'urutan' => 13,
-            ],
-            [
                 'kode' => 'REQ_PERJANJIAN_SEWA',
                 'nama_persyaratan' => 'Perjanjian Sewa',
                 'deskripsi' => 'Naskah Perjanjian Kerjasama (PKS) Sewa definitif yang telah ditandatangani kedua belah pihak di atas meterai sah.',
