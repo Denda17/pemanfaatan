@@ -387,16 +387,14 @@
 
                                 <!-- Card Bottom Action Area: Clean 2-Row Layout (No Button Overflow) -->
                                 <div class="mt-3.5 pt-3 border-t border-gray-100 space-y-2.5">
+                                    @if($asset->tampilkan_harga)
                                     <div class="flex items-baseline justify-between gap-1">
                                         <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Estimasi Tarif Sewa</span>
                                         <span class="text-xs font-black text-emerald-700 tracking-tight">
-                                            @if($asset->tampilkan_harga)
-                                                Rp {{ number_format($unit->tarif_tahunan, 0, ',', '.') }}<span class="text-[10px] font-normal text-gray-400">/thn</span>
-                                            @else
-                                                Tarif: hubungi UPTD
-                                            @endif
+                                            Rp {{ number_format($unit->tarif_tahunan, 0, ',', '.') }}<span class="text-[10px] font-normal text-gray-400">/thn</span>
                                         </span>
                                     </div>
+                                    @endif
 
                                     <div class="grid grid-cols-2 gap-2">
                                         <button type="button" class="btn-preview-unit-photo w-full py-2 px-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-[11px] transition flex items-center justify-center gap-1.5 cursor-pointer" title="Lihat foto ruko ini di galeri utama atas" data-unit-id="{{ $unit->id }}">
@@ -549,17 +547,19 @@
 
                 <!-- Price Card (Behance High-End Clean Aesthetic) -->
                 <div class="bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 text-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-emerald-700/20 border border-emerald-500/30 relative overflow-hidden">
+                    @if($asset->tampilkan_harga)
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs uppercase font-extrabold tracking-wider text-emerald-100">Estimasi Tarif Sewa</span>
                         <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/30">Indikatif</span>
                     </div>
+                    @endif
 
                     @if(! $asset->tampilkan_harga)
                         <div class="text-sm font-bold mt-1 text-white leading-relaxed">
-                            Tarif ditetapkan UPTD setelah penilaian dan negosiasi
+                            Tarif ditetapkan setelah penilaian dan negosiasi
                         </div>
                         <a href="https://wa.me/6281234567890?text=Halo%20Admin%20UPTD%20Pemanfaatan%20Aset%20Jabar,%20saya%20ingin%20menanyakan%20tarif%20sewa%20{{ rawurlencode($asset->nama_objek) }}" target="_blank" rel="noopener noreferrer" class="inline-block mt-3 px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/30 text-white font-extrabold text-xs transition">
-                            Tanya UPTD via WhatsApp
+                            Tanya via WhatsApp
                         </a>
                     @else
                     <div class="text-2xl sm:text-3xl font-black mt-1 tracking-tight text-white">

@@ -21,7 +21,7 @@ class AssetPriceVisibilityTest extends TestCase
 
     private const KOTA = 'Kota Uji Harga';
 
-    private const REPLACEMENT = 'Tarif ditetapkan UPTD setelah penilaian dan negosiasi';
+    private const REPLACEMENT = 'Tarif ditetapkan setelah penilaian dan negosiasi';
 
     private function asset(bool $showPrice, bool $multiUnit = false): Asset
     {
@@ -92,16 +92,17 @@ class AssetPriceVisibilityTest extends TestCase
         $asset = $this->asset(false, multiUnit: true);
 
         $home = $this->get(route('home'));
-        $home->assertOk()->assertSee('Tarif: hubungi UPTD');
+        $home->assertOk()->assertDontSee('hubungi UPTD');
 
         $catalog = $this->get(route('catalog.index', ['kabupaten_kota' => self::KOTA]));
-        $catalog->assertOk()->assertSee('Tarif: hubungi UPTD');
+        $catalog->assertOk()->assertDontSee('hubungi UPTD');
 
         $detail = $this->get(route('catalog.show', $asset->slug));
         $detail->assertOk()
             ->assertSee(self::REPLACEMENT)
-            ->assertSee('Tanya UPTD via WhatsApp')
-            ->assertSee('Tarif: hubungi UPTD')
+            ->assertSee('Tanya via WhatsApp')
+            ->assertDontSee('hubungi UPTD')
+            ->assertDontSee('Tanya UPTD')
             ->assertDontSee('Simulasi Tarif Sewa BMD')
             ->assertDontSee('id="simulasi-tarif-pokok"', false);
 
@@ -133,6 +134,19 @@ class AssetPriceVisibilityTest extends TestCase
                 $catalog->assertDontSee($figure);
             }
         }
+    }
+
+    public function test_hidden_price_leaves_the_catalog_card_and_popup_payload_empty(): void
+    {
+        $this->asset(false);
+
+        $catalog = $this->get(route('catalog.index', ['kabupaten_kota' => self::KOTA]))->assertOk();
+
+        $catalog->assertSee('"tarif_tampil":false', false)
+            ->assertSee('"estimasi_tarif":null', false)
+            ->assertSee('"tarif":null', false)
+            ->assertDontSee('hubungi UPTD')
+            ->assertDontSee('Sesuai Penilaian Resmi');
     }
 
     public function test_applicant_status_page_still_shows_the_payable_amount_for_a_hidden_price_asset(): void

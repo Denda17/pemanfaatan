@@ -230,13 +230,12 @@
                     </div>
 
                     <!-- Bottom Price Overlay -->
+                    @if($asset->tampilkan_harga)
                     <div class="absolute bottom-3.5 inset-x-3.5 z-10 text-white flex items-end justify-between">
                         <div>
                             <span class="text-[10px] text-gray-200 uppercase tracking-wider font-bold block">Estimasi Tarif Sewa</span>
                             <div class="text-base font-extrabold text-white">
-                                @if(! $asset->tampilkan_harga)
-                                    <span class="text-sm font-semibold text-amber-200">Tarif: hubungi UPTD</span>
-                                @elseif($asset->estimasi_tarif_tahunan)
+                                @if($asset->estimasi_tarif_tahunan)
                                     Rp {{ number_format($asset->estimasi_tarif_tahunan, 0, ',', '.') }} <span class="text-xs font-normal text-gray-200">/ thn</span>
                                     <span class="block text-[10px] font-normal text-gray-200">Estimasi, dapat dinegosiasi</span>
                                 @else
@@ -245,6 +244,7 @@
                             </div>
                         </div>
                     </div>
+                    @endif
                 </div>
 
                 <!-- Card Body (Behance Clean Info Typography) -->
