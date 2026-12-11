@@ -161,7 +161,7 @@ class ApplicantRestrictionResource extends Resource
                 Tables\Columns\TextColumn::make('tipe_pemohon')
                     ->label('Tipe')
                     ->formatStateUsing(fn (?string $state): string => $state === 'badan_usaha' ? 'Badan Usaha' : 'Perorangan'),
-                Tables\Columns\TextColumn::make('asset.nama_objek')->label('Aset')->wrap(),
+                Tables\Columns\TextColumn::make('asset.nama_objek')->label('Aset'),
                 Tables\Columns\TextColumn::make('identitas')
                     ->label('Identitas')
                     ->state(fn (ApplicantRestriction $record): string => static::identityLines($record, true))
