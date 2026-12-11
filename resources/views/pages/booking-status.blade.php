@@ -122,7 +122,7 @@
 
     {{-- 1. RUANG KHUSUS: PEMENANG BEAUTY CONTEST / MITRA TERPILIH (DITERIMA) --}}
     @if($booking->is_beauty_contest_winner)
-        <div class="mb-8 bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-emerald-950/25 border-2 border-emerald-400/50 relative overflow-hidden">
+        <div id="panel-seleksi" class="scroll-mt-24 mb-8 bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-emerald-950/25 border-2 border-emerald-400/50 relative overflow-hidden">
             <div class="absolute -right-12 -top-12 w-64 h-64 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none"></div>
             <div class="absolute -left-12 -bottom-12 w-64 h-64 bg-amber-400/15 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -192,7 +192,7 @@
 
     {{-- 2. RUANG KHUSUS: PESERTA BEAUTY CONTEST TIDAK TERPILIH (KALAH BEAUTY CONTEST) --}}
     @elseif($isBeautyContestLoser)
-        <div class="mb-8 bg-gradient-to-br from-slate-900 via-slate-800 to-rose-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-slate-950/30 border-2 border-rose-500/40 relative overflow-hidden">
+        <div id="panel-seleksi" class="scroll-mt-24 mb-8 bg-gradient-to-br from-slate-900 via-slate-800 to-rose-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-slate-950/30 border-2 border-rose-500/40 relative overflow-hidden">
             <div class="absolute -right-12 -top-12 w-64 h-64 bg-rose-500/15 rounded-full blur-3xl pointer-events-none"></div>
 
             <div class="relative z-10">
@@ -219,7 +219,13 @@
                         </div>
                     </div>
 
-                    <div class="shrink-0">
+                    <div class="shrink-0 flex flex-col gap-2.5">
+                        @if($booking->beauty_contest_berita_acara_path)
+                            <a href="{{ $booking->berita_acara_seleksi_url }}" target="_blank" class="px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-md transition flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span>Lihat Berita Acara Seleksi (.pdf)</span>
+                            </a>
+                        @endif
                         <a href="{{ route('catalog.index') }}" class="px-5 py-3 rounded-2xl bg-white hover:bg-rose-50 text-slate-950 text-xs font-black shadow-md transition flex items-center justify-center gap-2">
                             <span>Jelajahi Aset Lain di Katalog &rarr;</span>
                         </a>
@@ -308,7 +314,7 @@
 
     {{-- 4. TAHAP BEAUTY CONTEST SEDANG BERJALAN (BELUM FINAL) --}}
     @elseif($booking->status === 'beauty_contest')
-        <div class="mb-8 bg-gradient-to-br from-purple-500/10 via-purple-50/80 to-white rounded-3xl p-6 sm:p-7 border-2 border-purple-300 shadow-md shadow-purple-500/5 relative overflow-hidden">
+        <div id="panel-seleksi" class="scroll-mt-24 mb-8 bg-gradient-to-br from-purple-500/10 via-purple-50/80 to-white rounded-3xl p-6 sm:p-7 border-2 border-purple-300 shadow-md shadow-purple-500/5 relative overflow-hidden">
             <div class="flex items-start gap-4">
                 <div class="w-12 h-12 rounded-2xl bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-purple-600/25 mt-0.5">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
@@ -534,10 +540,16 @@
 
         <div class="min-w-[700px] px-2 py-4">
             @php
+                    $soloNoContestNote = $booking->statusHistories
+                        ->first(fn ($h) => str_contains((string) $h->reason, 'dilanjutkan tanpa seleksi beauty contest'));
+                    $mayHaveContestNote = in_array($booking->status, ['pending', 'document_review'], true)
+                        && ! $booking->is_beauty_contest_winner && ! $soloNoContestNote;
+                @endphp
+            @php
                     // Tujuan klik tiap tahap (urut prioritas; yang tidak ada di halaman dilewati).
                     $stepTargets = [
                         1 => 'detail-permohonan',
-                        2 => 'berkas-persyaratan',
+                        2 => 'panel-seleksi,berkas-persyaratan',
                         3 => 'requirement-REQ_LAPORAN_PENILAIAN,berkas-persyaratan',
                         4 => 'requirement-REQ_KEPUTUSAN_GUBERNUR,requirement-REQ_FASILITASI_KEPGUB,berkas-persyaratan',
                         5 => 'pembayaran-sewa,berkas-persyaratan',
@@ -573,6 +585,16 @@
                             <span class="block text-[10px] text-gray-400 font-medium leading-tight mt-1 max-w-[125px] mx-auto">
                                 {{ $st['desc'] }}
                             </span>
+                            @if($st['step'] === 2 && $mayHaveContestNote)
+                                <span class="block text-[10px] text-purple-700 font-medium leading-tight mt-1.5 max-w-[135px] mx-auto">
+                                    Bila ada lebih dari satu peminat lengkap pada objek ini, dilakukan seleksi beauty contest.
+                                </span>
+                            @endif
+                            @if($st['step'] === 2 && $soloNoContestNote)
+                                <span class="block text-[10px] font-bold leading-tight mt-1.5 max-w-[135px] mx-auto text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-1.5 py-1">
+                                    Pesaing pada objek ini tidak melanjutkan, sehingga Anda lanjut tanpa seleksi.
+                                </span>
+                            @endif
                             @if(! empty($st['note']))
                                 <span class="block text-[10px] font-bold leading-tight mt-1.5 max-w-[135px] mx-auto text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-1.5 py-1">
                                     {{ $st['note'] }}
