@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\BookingResource\Pages\EditBooking;
+use App\Models\ApplicantRestriction;
 use App\Models\Asset;
 use App\Models\AssetPemanfaatan;
 use App\Models\Booking;
@@ -93,6 +94,13 @@ class BeautyContestFullFlowTest extends TestCase
         $this->assertGuest();
 
         return $booking->fresh();
+    }
+
+    private function editAsPetugas(Booking $booking): Testable
+    {
+        $petugas = User::factory()->create(['role' => 'admin', 'is_active' => true, 'is_kepala_uptd' => false]);
+
+        return Livewire::actingAs($petugas)->test(EditBooking::class, ['record' => $booking->id]);
     }
 
     private function editAsAdmin(Booking $booking): Testable
@@ -213,6 +221,90 @@ class BeautyContestFullFlowTest extends TestCase
                     && array_key_exists($booking->email, $notifiable->routes['mail'])
             );
         }
+    }
+
+    /**
+     * @return array{0: Asset, 1: Booking, 2: Booking}
+     */
+    private function twoApplicantsInContest(): array
+    {
+        $asset = Asset::where('kode_aset', 'DUMMY-001')->firstOrFail();
+        $first = $this->applyAsNewApplicant($asset, 'Peserta Satu', 'satu@example.test');
+        $second = $this->applyAsNewApplicant($asset, 'Peserta Dua', 'dua@example.test');
+
+        Carbon::setTestNow($asset->fresh()->booking_deadline_at->copy()->addMinute());
+        $this->artisan('bmd:check-booking-deadlines')->assertExitCode(0);
+
+        return [$asset->fresh(), $first->fresh(), $second->fresh()];
+    }
+
+    public function test_contest_loser_is_rejected_and_never_enters_the_restriction_list(): void
+    {
+        [$asset, $winner, $loser] = $this->twoApplicantsInContest();
+
+        $this->editAsAdmin($winner)->callAction('jadwalkan_bc', data: [
+            'beauty_contest_scheduled_at' => now()->addWeekdays(2)->setTime(9, 30)->toDateTimeString(),
+            'beauty_contest_location' => 'Ruang Rapat UPTD',
+            'beauty_contest_notes' => 'Paparan.',
+        ])->assertHasNoActionErrors();
+        $this->editAsAdmin($winner)->callAction('tetapkan_pemenang_bc', data: [
+            'catatan_pemenang' => 'Rencana usaha paling layak.',
+        ])->assertHasNoActionErrors();
+
+        $this->assertSame('rejected', $loser->fresh()->status);
+        $this->assertSame(0, ApplicantRestriction::count());
+        $this->assertSame(1, Booking::where('asset_id', $asset->id)->whereNotIn('status', Booking::CLOSED_STATUSES)->count());
+    }
+
+    public function test_admin_can_cancel_the_winner_and_the_asset_is_reopened_with_only_the_winner_restricted(): void
+    {
+        [$asset, $winner, $loser] = $this->twoApplicantsInContest();
+
+        $this->editAsAdmin($winner)->callAction('jadwalkan_bc', data: [
+            'beauty_contest_scheduled_at' => now()->addWeekdays(2)->setTime(9, 30)->toDateTimeString(),
+            'beauty_contest_location' => 'Ruang Rapat UPTD',
+            'beauty_contest_notes' => 'Paparan.',
+        ])->assertHasNoActionErrors();
+        $this->editAsAdmin($winner)->callAction('tetapkan_pemenang_bc', data: [
+            'catatan_pemenang' => 'Rencana usaha paling layak.',
+        ])->assertHasNoActionErrors();
+
+        $this->editAsPetugas($winner)->callAction('batalkan_pengajuan', data: [
+            'kategori_alasan' => 'alasan_lain',
+            'catatan' => 'Pemenang mengundurkan diri secara lisan.',
+        ])->assertHasNoActionErrors();
+
+        $this->assertSame('cancelled', $winner->fresh()->status);
+        $this->assertSame('rejected', $loser->fresh()->status);
+        $this->assertSame('tersedia', $asset->fresh()->status_ketersediaan);
+        $this->assertSame(1, ApplicantRestriction::count());
+        $this->assertSame($winner->id, ApplicantRestriction::first()->booking_id);
+    }
+
+    public function test_cancelling_one_of_two_contest_participants_leaves_the_other_in_a_consistent_state(): void
+    {
+        [$asset, $first, $second] = $this->twoApplicantsInContest();
+
+        $this->editAsPetugas($first)->callAction('batalkan_pengajuan', data: [
+            'kategori_alasan' => 'alasan_lain',
+            'catatan' => 'Peserta tidak dapat dihubungi.',
+        ])->assertHasNoActionErrors();
+
+        $this->assertSame('cancelled', $first->fresh()->status);
+        $this->assertSame('beauty_contest', $second->fresh()->status);
+        $this->assertSame('proses_booking', $asset->fresh()->status_ketersediaan);
+        // Peserta yang tersisa tidak boleh macet: admin tetap bisa menjadwalkan dan menetapkannya sebagai pemenang.
+        $this->editAsAdmin($second)->callAction('jadwalkan_bc', data: [
+            'beauty_contest_scheduled_at' => now()->addWeekdays(2)->setTime(9, 30)->toDateTimeString(),
+            'beauty_contest_location' => 'Ruang Rapat UPTD',
+            'beauty_contest_notes' => 'Paparan.',
+        ])->assertHasNoActionErrors();
+        $this->editAsAdmin($second)->callAction('tetapkan_pemenang_bc', data: [
+            'catatan_pemenang' => 'Satu-satunya peserta tersisa.',
+        ])->assertHasNoActionErrors();
+
+        $this->assertSame('document_review', $second->fresh()->status);
+        $this->assertTrue((bool) $second->fresh()->is_beauty_contest_winner);
     }
 
     public function test_applicant_with_incomplete_documents_drops_out_and_the_sole_complete_one_skips_the_contest(): void
