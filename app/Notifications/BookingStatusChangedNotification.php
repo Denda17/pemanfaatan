@@ -21,11 +21,14 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
 
     public ?string $signingDeadlineText;
 
+    public ?string $cancellationCategory;
+
     public function __construct(public Booking $booking)
     {
         $this->status = (string) $booking->status;
         $this->statusLabel = (string) $booking->status_label;
         $this->rejectionReason = $booking->alasan_penolakan;
+        $this->cancellationCategory = $booking->cancellationCategory;
         $this->signingDeadlineText = $booking->signingDeadline()?->locale('id')->translatedFormat('j F Y');
     }
 
@@ -63,6 +66,15 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
             : $text;
     }
 
+    private function cancelledExplanation(): string
+    {
+        $reason = $this->cancellationCategory === 'batal_demi_hukum'
+            ? 'Permohonan Anda dibatalkan karena batas waktu penandatanganan PKS (3 bulan sejak Keputusan Gubernur) telah terlampaui.'
+            : 'Permohonan Anda telah dibatalkan oleh petugas UPTD.';
+
+        return $reason.' Pembatalan ini tercatat dalam administrasi UPTD terkait aset tersebut, sehingga Anda tidak dapat mengajukan kembali untuk aset ini kecuali UPTD menetapkan lain. Untuk informasi lebih lanjut, silakan hubungi petugas UPTD.';
+    }
+
     private function explanation(): string
     {
         return match ($this->status) {
@@ -74,7 +86,7 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
             'contract_signed' => 'PKS telah terbit. Silakan periksa kewajiban pembayaran pada halaman status.',
             'rejected' => 'Mohon maaf, permohonan Anda tidak dapat dilanjutkan.',
             'expired' => 'Permohonan gugur karena melewati batas waktu atau persyaratan belum lengkap.',
-            'cancelled' => 'Permohonan Anda telah dibatalkan.',
+            'cancelled' => $this->cancelledExplanation(),
             default => 'Silakan periksa halaman status untuk informasi terbaru.',
         };
     }

@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\BookingResource\Pages;
 
 use App\Filament\Resources\BookingResource;
+use App\Models\ApplicantRestriction;
 use App\Models\Booking;
+use App\Services\BookingCancellationService;
 use Carbon\Carbon;
 use Filament\Actions;
 use Filament\Forms;
@@ -187,6 +189,58 @@ class EditBooking extends EditRecord
                     Notification::make()
                         ->title('Dikirim ke Beauty Contest')
                         ->body('Jadwalkan seleksi dan tetapkan pemenang seperti biasa.')
+                        ->success()
+                        ->send();
+                }),
+
+            Actions\Action::make('batalkan_pengajuan')
+                ->label('Batalkan Pengajuan')
+                ->icon('heroicon-o-no-symbol')
+                ->color('danger')
+                ->visible(fn (Booking $record): bool => app(BookingCancellationService::class)->canCancel($record, Auth::user()))
+                ->modalHeading('Batalkan Pengajuan')
+                ->modalDescription('Peminat akan tercatat dalam Daftar Pembatasan Pemohon untuk aset ini dan tidak dapat mengajukan lagi ke aset ini. Pembatalan dicatat pada riwayat status dan peminat diberi tahu lewat email. Tindakan ini tidak dapat diurungkan dari halaman ini.')
+                ->modalSubmitActionLabel('Ya, Batalkan Pengajuan')
+                ->form(fn (Booking $record): array => [
+                    Forms\Components\Radio::make('kategori_alasan')
+                        ->label('Alasan Pembatalan')
+                        ->options(function () use ($record): array {
+                            $options = ApplicantRestriction::KATEGORI_LABELS;
+
+                            if (! $record->isSigningDeadlineLapsed()) {
+                                unset($options[ApplicantRestriction::KATEGORI_BATAL_DEMI_HUKUM]);
+                            }
+
+                            return $options;
+                        })
+                        ->required()
+                        ->live(),
+                    Forms\Components\Textarea::make('catatan')
+                        ->label('Catatan')
+                        ->helperText('Wajib diisi untuk alasan lain; tersimpan pada riwayat dan Daftar Pembatasan Pemohon.')
+                        ->required(fn (Forms\Get $get): bool => $get('kategori_alasan') === ApplicantRestriction::KATEGORI_ALASAN_LAIN)
+                        ->minLength(10)
+                        ->maxLength(1000)
+                        ->rows(3),
+                ])
+                ->action(function (Booking $record, array $data): void {
+                    try {
+                        app(BookingCancellationService::class)->cancel($record, Auth::user(), $data['kategori_alasan'], $data['catatan'] ?? null);
+                    } catch (\DomainException $e) {
+                        Notification::make()
+                            ->title('Pengajuan Tidak Dapat Dibatalkan')
+                            ->body($e->getMessage())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    $this->refreshFormData(['status']);
+
+                    Notification::make()
+                        ->title('Pengajuan Dibatalkan')
+                        ->body('Peminat tercatat dalam Daftar Pembatasan Pemohon dan telah diberi tahu lewat email.')
                         ->success()
                         ->send();
                 }),

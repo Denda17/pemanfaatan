@@ -70,6 +70,11 @@ class Booking extends Model
      */
     public ?string $statusChangeReason = null;
 
+    /**
+     * Kategori alasan pembatalan oleh petugas (diteruskan ke email status; tidak disimpan sebagai kolom).
+     */
+    public ?string $cancellationCategory = null;
+
     protected $casts = [
         'durasi_sewa_tahun' => 'integer',
         'signing_reminder_stage' => 'integer',
