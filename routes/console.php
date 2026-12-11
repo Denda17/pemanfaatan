@@ -45,3 +45,15 @@ Schedule::command('bmd:send-signing-reminders')
     ->dailyAt('07:00')
     ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/bmd-signing-reminders.log'));
+
+/*
+|--------------------------------------------------------------------------
+| Pengingat Jatuh Tempo Pembayaran Termin Lanjutan
+|--------------------------------------------------------------------------
+| Penyewa skema bertahap diingatkan pada H-30 (kode billing sudah dapat diminta) dan H-7
+| dengan tautan langsung ke bagian pembayaran pada halaman pengajuannya.
+*/
+Schedule::command('bmd:send-termin-reminders')
+    ->dailyAt('07:30')
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/bmd-termin-reminders.log'));

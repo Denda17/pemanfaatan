@@ -40,6 +40,7 @@ class BookingPayment extends Model
         'file_name',
         'file_size',
         'status_pembayaran',
+        'reminder_stage',
         'catatan',
         'verified_by',
         'verified_at',
@@ -47,6 +48,7 @@ class BookingPayment extends Model
 
     protected $casts = [
         'termin_ke' => 'integer',
+        'reminder_stage' => 'integer',
         'nominal_kewajiban' => 'decimal:2',
         'nominal_disetor' => 'decimal:2',
         'tanggal_bayar' => 'date',

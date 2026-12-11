@@ -1706,6 +1706,14 @@
             target.classList.add('ring-4', 'ring-emerald-300', 'transition');
             setTimeout(function () { target.classList.remove('ring-4', 'ring-emerald-300'); }, 2000);
         };
+        // Tautan dari email (?fokus=id-bagian): buka halaman langsung di bagian tersebut, termasuk setelah login.
+        const fokus = new URLSearchParams(window.location.search).get('fokus');
+        const fokusTarget = fokus ? document.getElementById(fokus) : null;
+        if (fokusTarget) {
+            fokusTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            fokusTarget.classList.add('ring-4', 'ring-emerald-300', 'transition');
+            setTimeout(function () { fokusTarget.classList.remove('ring-4', 'ring-emerald-300'); }, 2000);
+        }
         document.querySelectorAll('[data-step-targets]').forEach(function (el) {
             el.addEventListener('click', function () { goToStepTarget(el); });
             el.addEventListener('keydown', function (e) {
