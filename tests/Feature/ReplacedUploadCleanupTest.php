@@ -93,6 +93,8 @@ class ReplacedUploadCleanupTest extends TestCase
     private function bookingWithIssuedCode(string $scheme): Booking
     {
         $booking = $this->booking($scheme);
+        // Jendela pengajuan dianggap sudah selesai (tanpa batas) agar lompatan status langsung ke tahap lanjut tidak terkena gerbang jendela.
+        $booking->asset->update(['booking_deadline_at' => null]);
         $booking->update(['status' => 'approved']);
         BookingPayment::create([
             'booking_id' => $booking->id,

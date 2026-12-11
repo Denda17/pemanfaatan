@@ -54,6 +54,15 @@ class EventTimeNotificationTest extends TestCase
     }
 
     /**
+     * Hapus batas jendela pengajuan objek (jendela bukan fokus tes ini; gerbangnya diuji di BookingWindowGateTest).
+     */
+    private function closeSubmissionWindow(Booking $booking): void
+    {
+        Asset::whereKey($booking->asset_id)->update(['booking_deadline_at' => null]);
+        $booking->unsetRelation('asset');
+    }
+
+    /**
      * Kumpulkan notifikasi on-demand yang terkirim dan perlakukan seperti antrean: serialisasi lalu muat ulang.
      *
      * @return array<int, object>
@@ -83,8 +92,8 @@ class EventTimeNotificationTest extends TestCase
     public function test_status_emails_keep_the_status_of_each_event_even_when_rendered_later(): void
     {
         $booking = $this->booking('pending');
-
         $booking->update(['status' => 'document_review']);
+        $this->closeSubmissionWindow($booking);
         $booking->update(['status' => 'field_survey']);
         $booking->update(['status' => 'rejected', 'alasan_penolakan' => 'Lokasi tidak sesuai.']);
 
@@ -102,6 +111,7 @@ class EventTimeNotificationTest extends TestCase
     public function test_rejection_reason_appears_only_in_the_rejection_email(): void
     {
         $booking = $this->booking('document_review');
+        $this->closeSubmissionWindow($booking);
         $booking->update(['status' => 'field_survey']);
         $booking->update(['status' => 'rejected', 'alasan_penolakan' => 'Lokasi tidak sesuai.']);
 

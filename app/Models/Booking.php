@@ -20,6 +20,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 
 class Booking extends Model
 {
@@ -143,6 +144,13 @@ class Booking extends Model
 
             if (filled($primaryId)) {
                 $booking->nik_atau_nib = $primaryId;
+            }
+        });
+
+        // Gerbang jendela 5 hari kerja di model agar seluruh jalur ubah status terblokir.
+        static::updating(function (Booking $booking) {
+            if ($booking->isDirty('status') && ($reason = $booking->submissionWindowBlockReason((string) $booking->status))) {
+                throw ValidationException::withMessages(['status' => $reason]);
             }
         });
 
@@ -1237,12 +1245,81 @@ class Booking extends Model
     }
 
     /**
+     * Status tujuan yang melewati/mengawali survei dan karenanya tidak boleh dicapai dari tinjauan berkas
+     * selama jendela 5 hari kerja pengajuan pada objek ini masih berjalan (keterbukaan bagi peminat lain).
+     *
+     * @var array<int, string>
+     */
+    public const WINDOW_GATED_TARGETS = ['field_survey', 'governor_approval', 'approved'];
+
+    /**
+     * Gerbang jendela 5 hari kerja: dari 'document_review' pengajuan tidak boleh maju ke survei (atau lompatan
+     * yang melewatinya) sebelum jendela objek berakhir, termasuk peminat tunggal. Bila jendela sudah lewat tetapi
+     * pengecekan otomatis belum jalan, evaluasi dijalankan dahulu; hasilnya (seleksi/kedaluwarsa) menolak perpindahan.
+     * Mengembalikan pesan penolakan, atau null bila boleh.
+     */
+    public function submissionWindowBlockReason(string $newStatus): ?string
+    {
+        $current = $this->getOriginal('status') ?? $this->status;
+
+        if ($current !== 'document_review' || ! in_array($newStatus, self::WINDOW_GATED_TARGETS, true)) {
+            return null;
+        }
+
+        // Pemenang beauty contest sudah melewati jendela dan seleksi.
+        if ($this->is_beauty_contest_winner || $this->beauty_contest_status === 'completed') {
+            return null;
+        }
+
+        $deadline = $this->deadline_at;
+
+        if (! $deadline) {
+            return null;
+        }
+
+        $formatted = $deadline->copy()->locale('id')->translatedFormat('l, d F Y \p\u\k\u\l H:i').' WIB';
+
+        if (now()->lte($deadline)) {
+            return "Pengajuan belum dapat dimajukan ke survei: jendela 5 hari kerja pengajuan pada objek ini baru berakhir pada {$formatted}. Hal ini menjaga keterbukaan bagi peminat lain.";
+        }
+
+        // Jendela sudah lewat: pastikan evaluasi otomatis sudah berjalan sebelum mengizinkan.
+        $this->runDeadlineEvaluation();
+        $freshStatus = static::query()->whereKey($this->getKey())->value('status');
+
+        return match ($freshStatus) {
+            'beauty_contest' => 'Pengajuan tidak dapat dimajukan langsung ke survei: jendela pengajuan telah berakhir dan terdapat lebih dari satu peminat dengan berkas lengkap, sehingga pengajuan ini masuk seleksi beauty contest.',
+            'expired' => 'Pengajuan tidak dapat dimajukan ke survei: jendela pengajuan telah berakhir dan berkas persyaratan belum lengkap, sehingga pengajuan ini gugur (kedaluwarsa).',
+            'document_review' => null,
+            default => 'Status pengajuan telah berubah akibat evaluasi batas waktu; muat ulang halaman dan periksa statusnya.',
+        };
+    }
+
+    /**
+     * Jalankan evaluasi batas waktu untuk objek (atau unit) permohonan ini.
+     */
+    private function runDeadlineEvaluation(): void
+    {
+        if ($this->asset?->isMultiUnit()) {
+            foreach ($this->selected_units as $unit) {
+                static::evaluateDeadlineForUnit($unit);
+            }
+        }
+
+        static::evaluateDeadlineForAsset($this->asset);
+    }
+
+    /**
      * Alasan perpindahan ke status tujuan diblokir oleh syarat dokumen/pembayaran, atau null bila boleh.
      * Satu tempat untuk seluruh jalur ubah status petugas (form edit dan aksi Ubah Status).
      */
     public function transitionBlockReason(string $newStatus): ?string
     {
         $current = $this->getOriginal('status') ?? $this->status;
+
+        if ($windowReason = $this->submissionWindowBlockReason($newStatus)) {
+            return $windowReason;
+        }
 
         if ($newStatus === 'approved' && $current !== 'approved') {
             $kepgub = $this->kepgubDocument();

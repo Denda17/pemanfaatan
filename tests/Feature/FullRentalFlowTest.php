@@ -15,6 +15,7 @@ use App\Models\User;
 use Database\Seeders\DummyAssetSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +35,13 @@ class FullRentalFlowTest extends TestCase
     use SettlesFirstPayment;
 
     private User $admin;
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
 
     protected function setUp(): void
     {
@@ -138,6 +146,12 @@ class FullRentalFlowTest extends TestCase
     {
         $this->assertSame('document_review', $this->changeStatus($booking, 'document_review'));
         $booking->documents()->update(['status_verifikasi' => 'verified']);
+
+        // Gerbang keterbukaan: survei baru boleh setelah jendela 5 hari kerja objek berakhir.
+        if ($deadline = $booking->fresh()->deadline_at) {
+            $this->assertSame('document_review', $this->changeStatus($booking, 'field_survey'), 'Jendela belum berakhir');
+            Carbon::setTestNow($deadline->copy()->addMinute());
+        }
 
         $this->assertSame('field_survey', $this->changeStatus($booking, 'field_survey'));
         $this->assertSame('governor_approval', $this->changeStatus($booking, 'governor_approval'));
