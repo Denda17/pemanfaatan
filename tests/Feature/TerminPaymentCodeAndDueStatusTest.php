@@ -132,7 +132,7 @@ class TerminPaymentCodeAndDueStatusTest extends TestCase
             'status_pembayaran' => 'menunggu_pembayaran',
         ]);
 
-        // Termin 4: Masih jauh (90 hari lagi) -> Biru (bg-blue-600)
+        // Termin 4: Masih jauh (90 hari lagi) -> belum dapat diminta
         BookingPayment::create([
             'booking_id' => $booking->id,
             'termin_ke' => 4,
@@ -148,7 +148,8 @@ class TerminPaymentCodeAndDueStatusTest extends TestCase
         $response->assertSee('bg-rose-600 hover:bg-rose-700');
         $response->assertSee('Minta Kode Billing Termin ke-3 (Sisa 10 Hari)');
         $response->assertSee('bg-amber-500 hover:bg-amber-600');
-        $response->assertSee('Minta Kode Billing Termin ke-4');
-        $response->assertSee('bg-blue-600 hover:bg-blue-700');
+        // Jatuh tempo masih 90 hari: di luar jendela 30 hari, tombol diganti keterangan tanggal.
+        $response->assertDontSee('Minta Kode Billing Termin ke-4');
+        $response->assertSee('Dapat diminta mulai '.now()->addDays(60)->locale('id')->translatedFormat('d F Y'));
     }
 }

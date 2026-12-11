@@ -782,6 +782,12 @@ class BookingController extends Controller
                 return back()->with('success', "Kode pembayaran Termin ke-{$terminKe} sudah diterbitkan oleh Admin UPTD.");
             }
 
+            $opensOn = $existing?->codeRequestOpensOn();
+
+            if ($opensOn && today()->lt($opensOn)) {
+                return back()->with('error', "Kode billing Termin ke-{$terminKe} dapat diminta mulai ".$opensOn->locale('id')->translatedFormat('d F Y').'.');
+            }
+
             BookingPayment::updateOrCreate(
                 [
                     'booking_id' => $booking->id,

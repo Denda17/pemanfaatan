@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ContractIssuanceService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -68,6 +69,13 @@ class BookingDocument extends Model implements HasMedia
         });
 
         static::updated(function (BookingDocument $document): void {
+            // Tanggal perjanjian PKS berubah: hitung ulang jatuh tempo termin terjadwal yang belum berkode billing.
+            if ($document->wasChanged('tanggal_perjanjian') && $document->tanggal_perjanjian
+                && $document->requirement?->kode === 'REQ_PERJANJIAN_SEWA'
+                && $document->booking?->status === 'contract_signed') {
+                app(ContractIssuanceService::class)->syncInstallmentSchedule($document->booking, $document->tanggal_perjanjian);
+            }
+
             if ($document->wasChanged(['tanggal_dokumen', 'nomor_dokumen'])) {
                 $document->recordKepgubAudit(
                     $document->getOriginal('nomor_dokumen'),

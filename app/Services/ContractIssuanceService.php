@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\AssetPemanfaatan;
 use App\Models\Booking;
+use App\Models\BookingPayment;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -33,6 +35,8 @@ class ContractIssuanceService
             $tanggalAwal = $pks->tanggal_perjanjian->copy()->startOfDay();
             $durasi = max(1, (int) $booking->durasi_sewa_tahun);
 
+            $this->syncInstallmentSchedule($booking, $pks->tanggal_perjanjian);
+
             return AssetPemanfaatan::firstOrCreate(
                 ['booking_id' => $booking->id],
                 [
@@ -57,6 +61,41 @@ class ContractIssuanceService
                 ]
             );
         });
+    }
+
+    /**
+     * Idempoten: baris termin 2..durasi skema bertahap (status awal terjadwal). Baris yang sudah ada hanya
+     * dihitung ulang jatuh temponya bila masih terjadwal (belum ada kode billing); nominal tidak ditimpa.
+     */
+    public function syncInstallmentSchedule(Booking $booking, Carbon $tanggalPerjanjian): void
+    {
+        $durasi = max(1, (int) $booking->durasi_sewa_tahun);
+
+        if ($booking->skema_pembayaran !== 'bertahap' || $durasi < 2) {
+            return;
+        }
+
+        $nominal = $booking->nilai_sewa_tahunan !== null
+            ? round((float) $booking->nilai_sewa_tahunan * Booking::paymentAdjustmentFactor($booking->skema_pembayaran, $durasi), 2)
+            : null;
+
+        for ($termin = 2; $termin <= $durasi; $termin++) {
+            $due = BookingPayment::dueDateForTermin($tanggalPerjanjian, $termin);
+
+            $payment = BookingPayment::firstOrCreate(
+                ['booking_id' => $booking->id, 'termin_ke' => $termin],
+                [
+                    'tahun_ke' => 'Tahun ke-'.$termin,
+                    'nominal_kewajiban' => $nominal,
+                    'tanggal_jatuh_tempo' => $due,
+                    'status_pembayaran' => BookingPayment::STATUS_SCHEDULED,
+                ]
+            );
+
+            if (! $payment->wasRecentlyCreated && $payment->isScheduled() && ! $payment->tanggal_jatuh_tempo?->isSameDay($due)) {
+                $payment->update(['tanggal_jatuh_tempo' => $due]);
+            }
+        }
     }
 
     private function describeLeasedObject(Booking $booking): string

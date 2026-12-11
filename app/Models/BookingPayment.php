@@ -7,11 +7,18 @@ use App\Notifications\PaymentStatusChangedNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 
 class BookingPayment extends Model
 {
     use HasFactory;
+
+    /** Peminat baru boleh meminta kode billing termin lanjutan mulai sekian hari sebelum jatuh tempo. */
+    public const CODE_REQUEST_WINDOW_DAYS = 30;
+
+    /** Status awal baris termin terjadwal (belum diminta); sama dengan default kolom. */
+    public const STATUS_SCHEDULED = 'menunggu_pembayaran';
 
     protected $fillable = [
         'booking_id',
@@ -121,6 +128,35 @@ class BookingPayment extends Model
         }
 
         return route('booking.payments.billing-code', $this);
+    }
+
+    /**
+     * Jatuh tempo termin ke-n (n >= 2) skema bertahap: hari terakhir tahun sewa sebelumnya,
+     * yaitu Tanggal Perjanjian PKS + (n-1) tahun - 1 hari.
+     */
+    public static function dueDateForTermin(Carbon $tanggalPerjanjian, int $termin): Carbon
+    {
+        return $tanggalPerjanjian->copy()->startOfDay()->addYearsNoOverflow($termin - 1)->subDay();
+    }
+
+    /**
+     * Baris terjadwal: status awal dan kode billing belum diterbitkan (tanggal/nominalnya masih boleh dihitung ulang).
+     */
+    public function isScheduled(): bool
+    {
+        return $this->status_pembayaran === self::STATUS_SCHEDULED && ! $this->hasIssuedPaymentCode();
+    }
+
+    /**
+     * Tanggal pertama kode billing boleh diminta penyewa; null bila tanpa jatuh tempo atau termin 1.
+     */
+    public function codeRequestOpensOn(): ?Carbon
+    {
+        if ((int) $this->termin_ke < 2 || ! $this->tanggal_jatuh_tempo) {
+            return null;
+        }
+
+        return $this->tanggal_jatuh_tempo->copy()->startOfDay()->subDays(self::CODE_REQUEST_WINDOW_DAYS);
     }
 
     public function hasIssuedPaymentCode(): bool

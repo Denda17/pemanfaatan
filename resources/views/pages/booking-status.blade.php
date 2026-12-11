@@ -1304,6 +1304,7 @@
                                     $daysUntilDue = $terminPayment?->days_until_due;
                                     $hasIssuedCode = $terminPayment?->hasIssuedPaymentCode() ?? false;
                                     $kodePembayaran = $terminPayment?->kode_pembayaran;
+                                    $codeOpensOn = $terminPayment?->codeRequestOpensOn();
                                     $kodeBayarUrl = $terminPayment?->kode_bayar_file_url;
                                     $nomorSurat = $terminPayment?->nomor_surat;
                                     $tanggalSurat = $terminPayment?->tanggal_surat;
@@ -1499,6 +1500,10 @@
                                                                 {{ trim($urgencySuffix, ' ()') }}
                                                             </span>
                                                         @endif
+                                                    </div>
+                                                @elseif($codeOpensOn && today()->lt($codeOpensOn))
+                                                    <div class="text-xs font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 inline-block" data-field="kode-billing-belum-dibuka">
+                                                        Dapat diminta mulai {{ $codeOpensOn->locale('id')->translatedFormat('d F Y') }}
                                                     </div>
                                                 @else
                                                     <form action="{{ route('booking.request-termin-code', $booking->kode_booking) }}" method="POST" class="inline-block">
