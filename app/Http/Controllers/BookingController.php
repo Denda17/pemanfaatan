@@ -447,7 +447,7 @@ class BookingController extends Controller
         abort_unless($user?->can('view', $booking), 403, 'Anda tidak memiliki hak akses untuk melihat permohonan ini.');
 
         // Evaluasi tenggat dijalankan terjadwal (bmd:check-booking-deadlines), bukan lewat GET.
-        // 6 tahapan proses permohonan pemanfaatan BMD (satu sumber kebenaran: model Booking)
+        // 7 tahapan proses permohonan pemanfaatan BMD (satu sumber kebenaran: model Booking)
         $steps = $booking->timelineSteps();
 
         return view('pages.booking-status', compact('booking', 'steps'));

@@ -48,7 +48,7 @@ class BeautyContestVisualStatusTest extends TestCase
         $response->assertSee('Selamat! Anda Ditetapkan Sebagai Pemenang Seleksi Sewa BMD');
         $response->assertSee('Catatan Resmi Penetapan Hasil Evaluasi UPTD:');
         $response->assertSee('Ditetapkan sebagai pemenang Beauty Contest. Selamat anda telah menjadi pemenang.');
-        $response->assertSee('Tahap 2 dari 6 (Mitra Terpilih)');
+        $response->assertSee('Tahap 2 dari 7 (Mitra Terpilih)');
 
         // Tidak boleh menampilkan banner kedaluwarsa 5 hari kerja
         $response->assertDontSee('Masa Tenggang Pengunggahan Berkas Telah Berakhir');

@@ -98,6 +98,7 @@ class BookingResource extends Resource
             'document_review' => 'Input & Verifikasi Berkas',
             'beauty_contest' => 'Tahap Beauty Contest (Seleksi Terbuka)',
             'field_survey' => 'Survey Lapangan & Penilaian',
+            'negotiation' => 'Negosiasi',
             'governor_approval' => 'Proses Persetujuan Gubernur',
             'approved' => 'Disetujui Gubernur (Keputusan Gubernur Terbit)',
             'contract_signed' => 'PKS Ditandatangani & Sewa Aktif',
@@ -349,7 +350,7 @@ class BookingResource extends Resource
                                 Forms\Components\Section::make('Nilai Sewa Sesuai PKS')
                                     ->description('Diisi petugas sesuai hasil penilaian dan perjanjian. Wajib sebelum PKS ditandatangani.')
                                     ->icon('heroicon-o-banknotes')
-                                    ->visible(fn (?Booking $record): bool => in_array($record?->status, ['governor_approval', 'approved', 'contract_signed'], true))
+                                    ->visible(fn (?Booking $record): bool => in_array($record?->status, ['negotiation', 'governor_approval', 'approved', 'contract_signed'], true))
                                     ->schema([
                                         Forms\Components\Placeholder::make('estimasi_tarif_referensi')
                                             ->label('Estimasi Tarif Tahunan (Referensi Katalog)')
@@ -542,6 +543,7 @@ class BookingResource extends Resource
                         'document_review' => 'primary',
                         'beauty_contest' => 'purple',
                         'field_survey' => 'indigo',
+                        'negotiation' => 'warning',
                         'governor_approval' => 'info',
                         'approved' => 'success',
                         'contract_signed' => 'success',
@@ -554,6 +556,7 @@ class BookingResource extends Resource
                         'document_review' => 'Verif Berkas',
                         'beauty_contest' => 'Beauty Contest',
                         'field_survey' => 'Survei',
+                        'negotiation' => 'Negosiasi',
                         'governor_approval' => 'Persetujuan Gubernur',
                         'approved' => 'Disetujui Gubernur',
                         'contract_signed' => 'PKS Terbit',
@@ -652,6 +655,7 @@ class BookingResource extends Resource
                         'document_review' => 'Verifikasi Berkas',
                         'beauty_contest' => 'Tahap Beauty Contest (Seleksi Terbuka)',
                         'field_survey' => 'Survey Lapangan',
+                        'negotiation' => 'Negosiasi',
                         'governor_approval' => 'Proses Persetujuan Gubernur',
                         'approved' => 'Disetujui Gubernur',
                         'contract_signed' => 'PKS Terbit',

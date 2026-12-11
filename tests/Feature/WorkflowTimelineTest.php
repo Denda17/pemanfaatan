@@ -95,7 +95,8 @@ class WorkflowTimelineTest extends TestCase
         $this->assertNotContains('contacted', Booking::ADMIN_STATUS_TRANSITIONS['pending']);
         $this->assertNotContains('approved', Booking::ADMIN_STATUS_TRANSITIONS['document_review']);
         $this->assertNotContains('approved', Booking::ADMIN_STATUS_TRANSITIONS['field_survey']);
-        $this->assertSame(['field_survey', 'approved', 'rejected'], Booking::ADMIN_STATUS_TRANSITIONS['governor_approval']);
+        $this->assertNotContains('governor_approval', Booking::ADMIN_STATUS_TRANSITIONS['field_survey']);
+        $this->assertSame(['negotiation', 'approved', 'rejected'], Booking::ADMIN_STATUS_TRANSITIONS['governor_approval']);
     }
 
     public function test_approved_requires_a_verified_kepgub_with_number_and_signing_date(): void
@@ -188,8 +189,9 @@ class WorkflowTimelineTest extends TestCase
             'verifikasi berkas' => ['document_review', 2, 2],
             'beauty contest' => ['beauty_contest', 2, 2],
             'survei' => ['field_survey', 3, 3],
-            'persetujuan gubernur' => ['governor_approval', 4, 4],
-            'disetujui belum bayar' => ['approved', 5, 5],
+            'negosiasi' => ['negotiation', 4, 4],
+            'persetujuan gubernur' => ['governor_approval', 5, 5],
+            'disetujui belum bayar' => ['approved', 6, 6],
         ];
     }
 
@@ -198,7 +200,7 @@ class WorkflowTimelineTest extends TestCase
     {
         $steps = $this->booking($status)->timelineSteps();
 
-        $this->assertCount(6, $steps);
+        $this->assertCount(7, $steps);
         $this->assertSame($expectedStep, $this->booking($status)->status_step);
         $this->assertSame([$activeStep], array_values(array_column(array_filter($steps, fn ($s) => $s['active']), 'step')));
         $this->assertCount($activeStep === 1 ? 1 : $activeStep - 1, array_filter($steps, fn ($s) => $s['completed']));
@@ -207,14 +209,14 @@ class WorkflowTimelineTest extends TestCase
     public function test_paid_approved_booking_moves_to_signing_step_and_signed_completes_everything(): void
     {
         $booking = $this->booking('approved');
-        $this->assertSame(5, $booking->status_step);
+        $this->assertSame(6, $booking->status_step);
 
         $this->settleFirstPayment($booking);
-        $this->assertSame(6, $booking->fresh()->status_step);
+        $this->assertSame(7, $booking->fresh()->status_step);
 
         $booking->update(['status' => 'contract_signed']);
         $steps = $booking->fresh()->timelineSteps();
-        $this->assertCount(6, array_filter($steps, fn ($s) => $s['completed']));
+        $this->assertCount(7, array_filter($steps, fn ($s) => $s['completed']));
     }
 
     public function test_rejected_booking_has_no_active_step(): void

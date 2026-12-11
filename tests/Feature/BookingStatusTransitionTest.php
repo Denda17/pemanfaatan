@@ -67,7 +67,7 @@ class BookingStatusTransitionTest extends TestCase
     {
         $booking = $this->makeBooking('pending');
 
-        foreach (['document_review', 'field_survey', 'governor_approval'] as $next) {
+        foreach (['document_review', 'field_survey', 'negotiation', 'governor_approval'] as $next) {
             // Jendela pengajuan bukan fokus tes ini (gerbangnya diuji di BookingWindowGateTest).
             Asset::whereKey($booking->asset_id)->update(['booking_deadline_at' => null]);
 

@@ -36,6 +36,7 @@
                         'pending' => 'bg-amber-50 text-amber-800 border-amber-300',
                         'document_review' => 'bg-indigo-50 text-indigo-800 border-indigo-300',
                         'field_survey' => 'bg-purple-50 text-purple-800 border-purple-300',
+                        'negotiation' => 'bg-amber-50 text-amber-800 border-amber-300',
                         'governor_approval' => 'bg-sky-50 text-sky-800 border-sky-300',
                         'approved' => 'bg-emerald-50 text-emerald-800 border-emerald-300',
                         'contract_signed' => 'bg-teal-50 text-teal-800 border-teal-300',
@@ -516,7 +517,7 @@
         </div>
     @endif
     
-    <!-- 6-Step Stepper Progress Bar (Clean White Behance Card) -->
+    <!-- 7-Step Stepper Progress Bar (Clean White Behance Card) -->
     <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-200/90 mb-10 overflow-x-auto">
         <div class="flex items-center justify-between mb-8 pb-3 border-b border-gray-100">
             <h2 class="text-xs font-bold text-gray-500 uppercase tracking-wider">
@@ -525,7 +526,7 @@
             @if($booking->is_beauty_contest_winner)
                 <span class="text-xs font-extrabold text-emerald-800 bg-emerald-100 px-3.5 py-1 rounded-full border border-emerald-300 flex items-center gap-1.5">
                     <span>🏆</span>
-                    <span>Tahap {{ $booking->status_step }} dari 6 (Mitra Terpilih)</span>
+                    <span>Tahap {{ $booking->status_step }} dari 7 (Mitra Terpilih)</span>
                 </span>
             @elseif($booking->status === 'rejected')
                 <span class="text-xs font-extrabold text-rose-800 bg-rose-100 px-3.5 py-1 rounded-full border border-rose-300">
@@ -533,12 +534,12 @@
                 </span>
             @else
                 <span class="text-xs font-extrabold text-emerald-800 bg-emerald-50 px-3.5 py-1 rounded-full border border-emerald-200">
-                    Tahap {{ $booking->status_step }} dari 6
+                    Tahap {{ $booking->status_step }} dari 7
                 </span>
             @endif
         </div>
 
-        <div class="min-w-[700px] px-2 py-4">
+        <div class="min-w-[840px] px-2 py-4">
             @php
                     $soloNoContestNote = $booking->statusHistories
                         ->first(fn ($h) => str_contains((string) $h->reason, 'dilanjutkan tanpa seleksi beauty contest'));
@@ -551,12 +552,13 @@
                         1 => 'detail-permohonan',
                         2 => 'panel-seleksi,berkas-persyaratan',
                         3 => 'requirement-REQ_LAPORAN_PENILAIAN,berkas-persyaratan',
-                        4 => 'requirement-REQ_KEPUTUSAN_GUBERNUR,requirement-REQ_FASILITASI_KEPGUB,berkas-persyaratan',
-                        5 => 'pembayaran-sewa,berkas-persyaratan',
-                        6 => 'requirement-REQ_PERJANJIAN_SEWA,berkas-persyaratan',
+                        4 => 'requirement-REQ_BA_NEGOSIASI,berkas-persyaratan',
+                        5 => 'requirement-REQ_KEPUTUSAN_GUBERNUR,requirement-REQ_FASILITASI_KEPGUB,berkas-persyaratan',
+                        6 => 'pembayaran-sewa,berkas-persyaratan',
+                        7 => 'requirement-REQ_PERJANJIAN_SEWA,berkas-persyaratan',
                     ];
                 @endphp
-            <div class="grid grid-cols-6 gap-2 relative">
+            <div class="grid grid-cols-7 gap-2 relative">
                 @foreach($steps as $idx => $st)
                     <div class="flex flex-col items-center text-center relative group cursor-pointer rounded-2xl hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 transition {{ $st['completed'] || $st['active'] ? '' : 'opacity-70' }}"
                          role="link" tabindex="0"

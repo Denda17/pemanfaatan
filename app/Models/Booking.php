@@ -111,8 +111,9 @@ class Booking extends Model
         'pending' => ['document_review', 'rejected', 'expired'],
         'document_review' => ['field_survey', 'rejected', 'expired'],
         'beauty_contest' => ['rejected'],
-        'field_survey' => ['document_review', 'governor_approval', 'rejected'],
-        'governor_approval' => ['field_survey', 'approved', 'rejected'],
+        'field_survey' => ['document_review', 'negotiation', 'rejected'],
+        'negotiation' => ['field_survey', 'governor_approval', 'rejected'],
+        'governor_approval' => ['negotiation', 'approved', 'rejected'],
         'approved' => ['contract_signed', 'rejected'],
         'contract_signed' => [],
         'rejected' => [],
@@ -359,7 +360,7 @@ class Booking extends Model
 
         $others = $this->overlappingActiveBookings()->get();
 
-        if ($others->contains(fn (Booking $b) => $b->is_beauty_contest_winner || in_array($b->status, ['beauty_contest', 'field_survey', 'governor_approval', 'approved', 'contract_signed'], true))) {
+        if ($others->contains(fn (Booking $b) => $b->is_beauty_contest_winner || in_array($b->status, ['beauty_contest', 'field_survey', 'negotiation', 'governor_approval', 'approved', 'contract_signed'], true))) {
             return 'Pemohon lain pada objek ini sudah masuk tahap seleksi/persetujuan, sehingga permohonan ini tidak dapat dipulihkan.';
         }
 
@@ -602,6 +603,7 @@ class Booking extends Model
             'document_review' => 'Verifikasi Berkas',
             'beauty_contest' => 'Tahap Beauty Contest',
             'field_survey' => 'Survei & Penilaian',
+            'negotiation' => 'Negosiasi',
             'governor_approval' => 'Proses Persetujuan Gubernur',
             'approved' => 'Disetujui Gubernur',
             'contract_signed' => 'PKS Terbit (Selesai)',
@@ -620,6 +622,7 @@ class Booking extends Model
             'document_review' => 'primary',
             'beauty_contest' => 'purple',
             'field_survey' => 'indigo',
+            'negotiation' => 'warning',
             'governor_approval' => 'info',
             'approved' => 'success',
             'contract_signed' => 'success',
@@ -996,7 +999,7 @@ class Booking extends Model
     }
 
     /**
-     * Dapatkan langkah progres linimasa aktif (1 sampai 6).
+     * Dapatkan langkah progres linimasa aktif (1 sampai 7).
      *
      * 1 Pengajuan, 2 Input & Verifikasi Berkas, 3 Survei & Penilaian, 4 Persetujuan Gubernur,
      * 5 Pembayaran Uang Sewa (tahap turunan setelah Keputusan Gubernur terbit), 6 Penandatanganan PKS.
@@ -1004,9 +1007,10 @@ class Booking extends Model
     public function getStatusStepAttribute(): int
     {
         return match ($this->status) {
-            'contract_signed' => 6,
-            'approved' => $this->isFirstPaymentSettled() ? 6 : 5,
-            'governor_approval' => 4,
+            'contract_signed' => 7,
+            'approved' => $this->isFirstPaymentSettled() ? 7 : 6,
+            'governor_approval' => 5,
+            'negotiation' => 4,
             'field_survey' => 3,
             'document_review', 'beauty_contest' => 2,
             default => 1,
@@ -1051,16 +1055,21 @@ class Booking extends Model
                 'note' => null,
             ],
             4 => [
+                'title' => 'Negosiasi',
+                'desc' => 'UPTD dan peminat menegosiasikan besaran sewa dan ketentuan perjanjian; hasilnya dituangkan dalam Berita Acara Negosiasi',
+                'note' => null,
+            ],
+            5 => [
                 'title' => 'Persetujuan Gubernur',
                 'desc' => 'UPTD memproses fasilitasi Keputusan Gubernur melalui Biro Hukum & HAM Setda Provinsi Jawa Barat',
                 'note' => $kepgubDate ? 'Keputusan Gubernur ditandatangani '.$kepgubDate->locale('id')->translatedFormat('j F Y') : null,
             ],
-            5 => [
+            6 => [
                 'title' => 'Pembayaran Uang Sewa',
                 'desc' => 'Minta kode billing terlebih dahulu, lalu setor ke Kas Umum Daerah dan unggah bukti setor, sebelum penandatanganan PKS',
                 'note' => $deadlineText ? 'Lunasi dan tandatangani PKS sebelum '.$deadlineText : null,
             ],
-            6 => [
+            7 => [
                 'title' => 'Penandatanganan PKS & Sewa Aktif',
                 'desc' => 'Penandatanganan Perjanjian Kerjasama Sewa setelah uang sewa dinyatakan lunas',
                 'note' => $this->status === 'approved' && $this->isSigningDeadlineLapsed() ? 'Batas 3 bulan sejak Keputusan Gubernur terlampaui; hubungi petugas UPTD.' : null,
@@ -1267,7 +1276,7 @@ class Booking extends Model
      *
      * @var array<int, string>
      */
-    public const WINDOW_GATED_TARGETS = ['field_survey', 'governor_approval', 'approved'];
+    public const WINDOW_GATED_TARGETS = ['field_survey', 'negotiation', 'governor_approval', 'approved'];
 
     /**
      * Gerbang jendela 5 hari kerja: dari 'document_review' pengajuan tidak boleh maju ke survei (atau lompatan
@@ -1464,7 +1473,7 @@ class Booking extends Model
         return static::where('asset_id', $this->asset_id)
             ->where('id', '!=', $this->id)
             ->whereNotNull('luas_diminta')
-            ->whereIn('status', ['document_review', 'field_survey', 'beauty_contest'])
+            ->whereIn('status', ['document_review', 'field_survey', 'negotiation', 'beauty_contest'])
             ->orderBy('kode_booking')
             ->get();
     }
@@ -1475,7 +1484,7 @@ class Booking extends Model
      */
     public function canSendToBeautyContest(): bool
     {
-        return in_array($this->status, ['document_review', 'field_survey', 'beauty_contest'], true)
+        return in_array($this->status, ['document_review', 'field_survey', 'negotiation', 'beauty_contest'], true)
             && $this->beautyContestCandidates()->isNotEmpty();
     }
 
@@ -1495,7 +1504,7 @@ class Booking extends Model
             throw new \DomainException('Pilih permohonan sebagian lain pada objek ini yang masih dapat diseleksi.');
         }
 
-        if (! in_array($this->status, ['document_review', 'field_survey', 'beauty_contest'], true)) {
+        if (! in_array($this->status, ['document_review', 'field_survey', 'negotiation', 'beauty_contest'], true)) {
             throw new \DomainException('Permohonan ini sudah melewati tahap yang dapat dikirim ke beauty contest.');
         }
 

@@ -81,6 +81,7 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
             'document_review' => 'Dokumen Anda sedang diverifikasi oleh petugas. Periksa apakah ada berkas yang perlu direvisi.',
             'beauty_contest' => 'Permohonan Anda masuk tahap seleksi (beauty contest). Pantau jadwal dan informasi lokasi pada halaman status.',
             'field_survey' => 'Petugas akan melakukan peninjauan lapangan. Pantau informasi lanjutan pada halaman status.',
+            'negotiation' => 'Permohonan Anda memasuki tahap Negosiasi. UPTD akan menghubungi Anda untuk membahas besaran sewa dan ketentuan perjanjian; pantau halaman status.',
             'governor_approval' => 'Permohonan Anda memasuki tahap Persetujuan Gubernur. UPTD memproses Keputusan Gubernur; pantau halaman status.',
             'approved' => $this->approvedExplanation(),
             'contract_signed' => 'PKS telah terbit. Silakan periksa kewajiban pembayaran pada halaman status.',

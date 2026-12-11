@@ -154,6 +154,7 @@ class FullRentalFlowTest extends TestCase
         }
 
         $this->assertSame('field_survey', $this->changeStatus($booking, 'field_survey'));
+        $this->assertSame('negotiation', $this->changeStatus($booking, 'negotiation'));
         $this->assertSame('governor_approval', $this->changeStatus($booking, 'governor_approval'));
 
         $this->assertSame('governor_approval', $this->changeStatus($booking, 'approved'), 'Kepgub belum ada');

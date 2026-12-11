@@ -191,6 +191,7 @@ class BeautyContestFullFlowTest extends TestCase
         // Pemenang diproses sampai PKS terbit, melewati setiap gerbang.
         $winner->documents()->update(['status_verifikasi' => 'verified']);
         $this->assertSame('field_survey', $this->changeStatus($winner, 'field_survey'));
+        $this->assertSame('negotiation', $this->changeStatus($winner, 'negotiation'));
         $this->assertSame('governor_approval', $this->changeStatus($winner, 'governor_approval'));
         $this->adminDocument($winner, 'REQ_KEPUTUSAN_GUBERNUR', '032/Kepgub/2026', now()->subDays(5)->toDateString());
         $this->assertSame('approved', $this->changeStatus($winner, 'approved'));

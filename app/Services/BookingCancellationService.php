@@ -15,7 +15,7 @@ class BookingCancellationService
      *
      * @var array<int, string>
      */
-    public const CANCELLABLE_STATUSES = ['pending', 'document_review', 'beauty_contest', 'field_survey', 'governor_approval', 'approved'];
+    public const CANCELLABLE_STATUSES = ['pending', 'document_review', 'beauty_contest', 'field_survey', 'negotiation', 'governor_approval', 'approved'];
 
     /**
      * Alasan pembatalan tidak dapat dilakukan, atau null bila boleh. Dipakai juga untuk menyembunyikan aksi.
