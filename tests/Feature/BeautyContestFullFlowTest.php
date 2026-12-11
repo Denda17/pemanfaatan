@@ -174,6 +174,7 @@ class BeautyContestFullFlowTest extends TestCase
 
         // Penetapan pemenang: yang menang ke verifikasi berkas, yang lain ditolak.
         $this->editAsAdmin($winner)->callAction('tetapkan_pemenang_bc', data: [
+            'beauty_contest_berita_acara_path' => UploadedFile::fake()->create('berita-acara.pdf', 100, 'application/pdf'),
             'catatan_admin' => 'Nilai tertinggi.',
         ])->assertHasNoActionErrors();
 
@@ -248,6 +249,7 @@ class BeautyContestFullFlowTest extends TestCase
             'beauty_contest_notes' => 'Paparan.',
         ])->assertHasNoActionErrors();
         $this->editAsAdmin($winner)->callAction('tetapkan_pemenang_bc', data: [
+            'beauty_contest_berita_acara_path' => UploadedFile::fake()->create('berita-acara.pdf', 100, 'application/pdf'),
             'catatan_pemenang' => 'Rencana usaha paling layak.',
         ])->assertHasNoActionErrors();
 
@@ -266,6 +268,7 @@ class BeautyContestFullFlowTest extends TestCase
             'beauty_contest_notes' => 'Paparan.',
         ])->assertHasNoActionErrors();
         $this->editAsAdmin($winner)->callAction('tetapkan_pemenang_bc', data: [
+            'beauty_contest_berita_acara_path' => UploadedFile::fake()->create('berita-acara.pdf', 100, 'application/pdf'),
             'catatan_pemenang' => 'Rencana usaha paling layak.',
         ])->assertHasNoActionErrors();
 
@@ -299,6 +302,18 @@ class BeautyContestFullFlowTest extends TestCase
         $this->assertFalse((bool) $remaining->is_beauty_contest_winner);
         $this->assertSame('proses_booking', $asset->fresh()->status_ketersediaan);
         $this->assertTrue($remaining->statusHistories()->where('to_status', 'document_review')->exists());
+    }
+
+    public function test_winner_cannot_be_set_without_the_selection_minutes(): void
+    {
+        [, $first, $second] = $this->twoApplicantsInContest();
+
+        $this->editAsAdmin($first)->callAction('tetapkan_pemenang_bc', data: [
+            'catatan_admin' => 'Tanpa berita acara.',
+        ])->assertHasActionErrors(['beauty_contest_berita_acara_path' => 'required']);
+
+        $this->assertSame('beauty_contest', $first->fresh()->status);
+        $this->assertSame('beauty_contest', $second->fresh()->status);
     }
 
     public function test_rejecting_one_of_two_contest_participants_also_moves_the_remaining_one_on(): void

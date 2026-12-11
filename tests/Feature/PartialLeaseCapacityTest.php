@@ -10,6 +10,7 @@ use App\Models\BookingDocument;
 use App\Models\BookingRequirement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
@@ -316,7 +317,7 @@ class PartialLeaseCapacityTest extends TestCase
 
         // Alur jadwal dan pemenang yang sama dengan seleksi otomatis.
         Livewire::actingAs($admin)->test(EditBooking::class, ['record' => $first->id])
-            ->callAction('tetapkan_pemenang_bc', data: ['catatan_admin' => 'Nilai tertinggi.'])
+            ->callAction('tetapkan_pemenang_bc', data: ['beauty_contest_berita_acara_path' => UploadedFile::fake()->create('berita-acara.pdf', 100, 'application/pdf'), 'catatan_admin' => 'Nilai tertinggi.'])
             ->assertHasNoActionErrors();
 
         $this->assertSame('document_review', $first->fresh()->status);

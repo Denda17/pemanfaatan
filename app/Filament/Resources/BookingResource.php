@@ -720,6 +720,8 @@ class BookingResource extends Resource
                     ->form([
                         Forms\Components\FileUpload::make('beauty_contest_berita_acara_path')
                             ->label('Unggah Berita Acara Seleksi / Beauty Contest (.pdf)')
+                            ->required()
+                            ->helperText('Wajib dilampirkan; dapat dilihat oleh seluruh peserta seleksi sebagai dasar penetapan.')
                             ->disk('local')
                             ->directory('booking-documents')
                             ->acceptedFileTypes(['application/pdf'])
