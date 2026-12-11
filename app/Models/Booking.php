@@ -203,6 +203,14 @@ class Booking extends Model
                 Notification::route('mail', [$booking->email => $booking->nama_pemohon])
                     ->notify(new BookingStatusChangedNotification($booking));
             }
+
+            // Peserta seleksi gugur (dibatalkan/ditolak/kedaluwarsa) di luar penetapan pemenang: bila tinggal satu, lanjutkan tanpa seleksi.
+            if ($booking->wasChanged('status')
+                && $booking->getOriginal('status') === 'beauty_contest'
+                && in_array($booking->status, self::CLOSED_STATUSES, true)
+                && $booking->beauty_contest_status !== 'completed') {
+                $booking->advanceSoleBeautyContestParticipant();
+            }
         });
 
         static::deleted(function ($booking) {
@@ -1411,6 +1419,29 @@ class Booking extends Model
                 ]);
             }
         });
+    }
+
+    /**
+     * Bila setelah ada peserta gugur hanya tersisa satu permohonan pada seleksi objek ini, seleksi tidak lagi
+     * diperlukan: permohonan itu dilanjutkan ke verifikasi berkas tanpa beauty contest.
+     */
+    public function advanceSoleBeautyContestParticipant(): void
+    {
+        $remaining = static::where('asset_id', $this->asset_id)->where('status', 'beauty_contest')->get();
+
+        if ($remaining->count() !== 1 || $remaining->first()->is_beauty_contest_winner) {
+            return;
+        }
+
+        $sole = $remaining->first();
+        $sole->statusChangeReason = 'Tidak ada lagi pesaing pada objek ini, sehingga pengajuan dilanjutkan tanpa seleksi beauty contest.';
+        $sole->update([
+            'status' => 'document_review',
+            'beauty_contest_status' => 'none',
+            'beauty_contest_scheduled_at' => null,
+            'beauty_contest_location' => null,
+            'beauty_contest_notes' => null,
+        ]);
     }
 
     /**

@@ -281,7 +281,7 @@ class BeautyContestFullFlowTest extends TestCase
         $this->assertSame($winner->id, ApplicantRestriction::first()->booking_id);
     }
 
-    public function test_cancelling_one_of_two_contest_participants_leaves_the_other_in_a_consistent_state(): void
+    public function test_cancelling_one_of_two_contest_participants_moves_the_remaining_one_on_without_a_contest(): void
     {
         [$asset, $first, $second] = $this->twoApplicantsInContest();
 
@@ -291,20 +291,44 @@ class BeautyContestFullFlowTest extends TestCase
         ])->assertHasNoActionErrors();
 
         $this->assertSame('cancelled', $first->fresh()->status);
-        $this->assertSame('beauty_contest', $second->fresh()->status);
+
+        // Peserta yang tersisa otomatis lanjut ke verifikasi berkas tanpa seleksi.
+        $remaining = $second->fresh();
+        $this->assertSame('document_review', $remaining->status);
+        $this->assertSame('none', $remaining->beauty_contest_status);
+        $this->assertFalse((bool) $remaining->is_beauty_contest_winner);
         $this->assertSame('proses_booking', $asset->fresh()->status_ketersediaan);
-        // Peserta yang tersisa tidak boleh macet: admin tetap bisa menjadwalkan dan menetapkannya sebagai pemenang.
-        $this->editAsAdmin($second)->callAction('jadwalkan_bc', data: [
-            'beauty_contest_scheduled_at' => now()->addWeekdays(2)->setTime(9, 30)->toDateTimeString(),
-            'beauty_contest_location' => 'Ruang Rapat UPTD',
-            'beauty_contest_notes' => 'Paparan.',
-        ])->assertHasNoActionErrors();
-        $this->editAsAdmin($second)->callAction('tetapkan_pemenang_bc', data: [
-            'catatan_pemenang' => 'Satu-satunya peserta tersisa.',
-        ])->assertHasNoActionErrors();
+        $this->assertTrue($remaining->statusHistories()->where('to_status', 'document_review')->exists());
+    }
+
+    public function test_rejecting_one_of_two_contest_participants_also_moves_the_remaining_one_on(): void
+    {
+        [, $first, $second] = $this->twoApplicantsInContest();
+
+        $this->assertSame('rejected', $this->changeStatus($first, 'rejected', ['alasan_penolakan' => 'Tidak memenuhi syarat penilaian.']));
 
         $this->assertSame('document_review', $second->fresh()->status);
-        $this->assertTrue((bool) $second->fresh()->is_beauty_contest_winner);
+        $this->assertSame('none', $second->fresh()->beauty_contest_status);
+    }
+
+    public function test_cancelling_one_of_three_contest_participants_keeps_the_other_two_in_the_contest(): void
+    {
+        $asset = Asset::where('kode_aset', 'DUMMY-001')->firstOrFail();
+        $first = $this->applyAsNewApplicant($asset, 'Peserta Satu', 'satu@example.test');
+        $second = $this->applyAsNewApplicant($asset, 'Peserta Dua', 'dua@example.test');
+        $third = $this->applyAsNewApplicant($asset, 'Peserta Tiga', 'tiga@example.test');
+
+        Carbon::setTestNow($asset->fresh()->booking_deadline_at->copy()->addMinute());
+        $this->artisan('bmd:check-booking-deadlines')->assertExitCode(0);
+        $this->assertSame('beauty_contest', $third->fresh()->status);
+
+        $this->editAsPetugas($first)->callAction('batalkan_pengajuan', data: [
+            'kategori_alasan' => 'alasan_lain',
+            'catatan' => 'Peserta tidak dapat dihubungi.',
+        ])->assertHasNoActionErrors();
+
+        $this->assertSame('beauty_contest', $second->fresh()->status);
+        $this->assertSame('beauty_contest', $third->fresh()->status);
     }
 
     public function test_applicant_with_incomplete_documents_drops_out_and_the_sole_complete_one_skips_the_contest(): void
