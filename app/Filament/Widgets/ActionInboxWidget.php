@@ -49,7 +49,10 @@ class ActionInboxWidget extends BaseWidget
             ->whereNull('beauty_contest_scheduled_at')
             ->count();
 
-        return [
+        $lapsedSigningCount = Booking::signingDeadlineLapsed()->count();
+        $approachingSigningCount = Booking::signingDeadlineApproaching()->count();
+
+        $stats = [
             Stat::make('Verifikasi Pengajuan & Berkas', (string) $totalVerificationQueue)
                 ->description(
                     $totalVerificationQueue > 0
@@ -90,5 +93,23 @@ class ActionInboxWidget extends BaseWidget
                 ->color($beautyContestCount > 0 ? 'purple' : 'gray')
                 ->url(BookingResource::getUrl('index', ['activeTab' => 'beauty_contest'])),
         ];
+
+        if ($lapsedSigningCount > 0) {
+            $stats[] = Stat::make('Melewati batas 3 bulan penandatanganan', (string) $lapsedSigningCount)
+                ->description('PKS belum ditandatangani; putuskan batalkan atau tindak lanjuti')
+                ->descriptionIcon('heroicon-m-exclamation-triangle')
+                ->color('danger')
+                ->url(BookingResource::getUrl('index', ['activeTab' => 'lewat_batas']));
+        }
+
+        if ($approachingSigningCount > 0) {
+            $stats[] = Stat::make('Mendekati batas 3 bulan (<= '.Booking::SIGNING_WARNING_DAYS.' hari)', (string) $approachingSigningCount)
+                ->description('Segera selesaikan penandatanganan PKS')
+                ->descriptionIcon('heroicon-m-clock')
+                ->color('warning')
+                ->url(BookingResource::getUrl('index', ['activeTab' => 'mendekati_batas']));
+        }
+
+        return $stats;
     }
 }

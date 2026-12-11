@@ -97,6 +97,9 @@ class Booking extends Model
      */
     public const CLOSED_STATUSES = ['rejected', 'expired', 'cancelled'];
 
+    /** Sisa hari (inklusif) menjelang batas penandatanganan PKS yang dihitung "mendekati batas". */
+    public const SIGNING_WARNING_DAYS = 14;
+
     /**
      * Transisi status yang diizinkan bagi petugas (admin). Perpindahan ke 'beauty_contest' dan penetapan
      * pemenang dilakukan sistem/aksi khusus, bukan lewat pemilih status manual.
@@ -461,6 +464,45 @@ class Booking extends Model
     public function scopeStillOpen(Builder $query): Builder
     {
         return $query->whereNotIn('status', self::CLOSED_STATUSES);
+    }
+
+    /**
+     * Ekspresi SQL (PostgreSQL) tanggal batas penandatanganan PKS per booking: tanggal Keputusan Gubernur
+     * (dokumen dipilih dengan urutan yang sama seperti kepgubDocument()) + 3 bulan. Interval bulan PostgreSQL
+     * memangkas ke akhir bulan, identik dengan addMonthsNoOverflow(). Hasil bertipe timestamp pada 00:00;
+     * batas berlaku sampai akhir hari tersebut.
+     */
+    private static function signingDeadlineSql(): string
+    {
+        return "((select d.tanggal_dokumen from booking_documents d
+            join booking_requirements r on r.id = d.booking_requirement_id
+            where d.booking_id = bookings.id and r.kode = 'REQ_KEPUTUSAN_GUBERNUR'
+            order by case when d.status_verifikasi = 'verified' then 0 else 1 end, d.tanggal_dokumen desc, d.id desc
+            limit 1) + interval '3 months')";
+    }
+
+    /**
+     * Pengajuan yang batas 3 bulan penandatanganan PKS-nya sudah terlewat (belum ditutup dan belum PKS ditandatangani).
+     * Konsisten dengan isSigningDeadlineLapsed().
+     */
+    public function scopeSigningDeadlineLapsed(Builder $query): Builder
+    {
+        return $query->stillOpen()
+            ->where('status', '!=', 'contract_signed')
+            ->whereRaw(self::signingDeadlineSql().' < ?::date', [now()->toDateString()]);
+    }
+
+    /**
+     * Pengajuan yang belum melewati batas penandatanganan PKS tetapi sisa waktunya <= SIGNING_WARNING_DAYS hari.
+     */
+    public function scopeSigningDeadlineApproaching(Builder $query): Builder
+    {
+        $today = now()->toDateString();
+
+        return $query->stillOpen()
+            ->where('status', '!=', 'contract_signed')
+            ->whereRaw(self::signingDeadlineSql().' >= ?::date', [$today])
+            ->whereRaw(self::signingDeadlineSql().' < (?::date + ?::int + 1)', [$today, self::SIGNING_WARNING_DAYS]);
     }
 
     /**

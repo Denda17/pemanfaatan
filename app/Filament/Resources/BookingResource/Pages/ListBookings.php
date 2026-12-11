@@ -40,6 +40,9 @@ class ListBookings extends ListRecords
                 });
         })->count();
 
+        $lewatBatasCount = Booking::signingDeadlineLapsed()->count();
+        $mendekatiBatasCount = Booking::signingDeadlineApproaching()->count();
+
         return [
             'semua' => Tab::make('Semua'),
 
@@ -82,6 +85,18 @@ class ListBookings extends ListRecords
                                 ->whereDate('tanggal_jatuh_tempo', '<', today());
                         });
                 })),
+
+            'lewat_batas' => Tab::make('Lewat Batas')
+                ->icon('heroicon-m-exclamation-triangle')
+                ->badge($lewatBatasCount > 0 ? $lewatBatasCount : null)
+                ->badgeColor('danger')
+                ->modifyQueryUsing(fn (Builder $query) => $query->signingDeadlineLapsed()),
+
+            'mendekati_batas' => Tab::make('Mendekati Batas')
+                ->icon('heroicon-m-clock')
+                ->badge($mendekatiBatasCount > 0 ? $mendekatiBatasCount : null)
+                ->badgeColor('warning')
+                ->modifyQueryUsing(fn (Builder $query) => $query->signingDeadlineApproaching()),
 
             'aktif' => Tab::make('Persetujuan / PKS Aktif')
                 ->icon('heroicon-m-check-badge')

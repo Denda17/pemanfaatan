@@ -562,6 +562,39 @@ class BookingResource extends Resource
                         default => $state,
                     }),
 
+                Tables\Columns\TextColumn::make('batas_pks')
+                    ->label('Batas PKS')
+                    ->state(function (Booking $record): ?string {
+                        if ($record->status === 'contract_signed' || in_array($record->status, Booking::CLOSED_STATUSES, true)) {
+                            return null;
+                        }
+
+                        $deadline = $record->signingDeadline();
+
+                        if (! $deadline) {
+                            return null;
+                        }
+
+                        $daysLeft = (int) now()->startOfDay()->diffInDays($deadline->copy()->startOfDay(), false);
+                        $note = $daysLeft < 0 ? 'lewat '.abs($daysLeft).' hari' : ($daysLeft === 0 ? 'hari ini' : "sisa {$daysLeft} hari");
+
+                        return $deadline->format('d/m/Y').' ('.$note.')';
+                    })
+                    ->placeholder('-')
+                    ->wrap(false)
+                    ->color(function (Booking $record): ?string {
+                        if ($record->isSigningDeadlineLapsed()) {
+                            return 'danger';
+                        }
+
+                        $deadline = $record->signingDeadline();
+
+                        return $deadline && now()->startOfDay()->diffInDays($deadline->copy()->startOfDay(), false) <= Booking::SIGNING_WARNING_DAYS
+                            ? 'warning'
+                            : null;
+                    })
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('documents_count')
                     ->counts('documents')
                     ->label('Berkas')
