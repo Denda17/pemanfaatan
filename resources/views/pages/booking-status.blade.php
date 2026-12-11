@@ -538,10 +538,10 @@
                     $stepTargets = [
                         1 => 'detail-permohonan',
                         2 => 'berkas-persyaratan',
-                        3 => 'catatan-petugas,berkas-persyaratan',
-                        4 => 'berkas-persyaratan',
+                        3 => 'requirement-REQ_LAPORAN_PENILAIAN,berkas-persyaratan',
+                        4 => 'requirement-REQ_KEPUTUSAN_GUBERNUR,requirement-REQ_FASILITASI_KEPGUB,berkas-persyaratan',
                         5 => 'pembayaran-sewa,berkas-persyaratan',
-                        6 => 'berkas-persyaratan',
+                        6 => 'requirement-REQ_PERJANJIAN_SEWA,berkas-persyaratan',
                     ];
                 @endphp
             <div class="grid grid-cols-6 gap-2 relative">
