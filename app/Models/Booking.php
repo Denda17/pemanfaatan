@@ -1095,6 +1095,23 @@ class Booking extends Model
             ->first();
     }
 
+    /**
+     * Keputusan Gubernur sudah terunggah dan terverifikasi, tetapi status pengajuan belum dipindah ke "Disetujui Gubernur".
+     * Selama itu peminat belum dapat meminta kode billing dan belum melihat batas waktu pembayaran.
+     */
+    public function awaitsApprovalStatusChange(): bool
+    {
+        if ($this->status !== 'governor_approval') {
+            return false;
+        }
+
+        $kepgub = $this->kepgubDocument();
+
+        return $kepgub !== null && $kepgub->status_verifikasi === 'verified' && $kepgub->tanggal_dokumen !== null;
+    }
+
+    public const APPROVAL_STATUS_HINT = 'Keputusan Gubernur sudah terverifikasi, tetapi status pengajuan masih "Persetujuan Gubernur". Ubah status ke "Disetujui Gubernur" agar peminat dapat meminta kode billing dan melihat batas waktu pembayaran.';
+
     public function kepgubDocument(): ?BookingDocument
     {
         // Bila ada lebih dari satu (mis. Kepgub baru setelah yang lama lewat batas): yang terverifikasi

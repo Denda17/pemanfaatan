@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\BookingResource\RelationManagers;
 
+use App\Models\Booking;
 use App\Models\BookingDocument;
 use App\Models\BookingRequirement;
 use Filament\Forms;
@@ -30,6 +31,20 @@ class DocumentsRelationManager extends RelationManager
     {
         return filled($requirementId)
             && BookingRequirement::whereKey($requirementId)->where('kode', 'REQ_KEPUTUSAN_GUBERNUR')->exists();
+    }
+
+    private function remindApprovalStatusChange(): void
+    {
+        $booking = $this->getOwnerRecord()->fresh();
+
+        if ($booking?->awaitsApprovalStatusChange()) {
+            Notification::make()
+                ->title('Langkah berikutnya: ubah status')
+                ->body(Booking::APPROVAL_STATUS_HINT)
+                ->warning()
+                ->persistent()
+                ->send();
+        }
     }
 
     private function isPksRequirement(mixed $requirementId): bool
@@ -318,6 +333,7 @@ class DocumentsRelationManager extends RelationManager
                 CreateAction::make()
                     ->label('Input Berkas Dokumen')
                     ->before(fn (array $data, CreateAction $action) => $this->haltIfPksBlocked($data['booking_requirement_id'] ?? null, $action))
+                    ->after(fn () => $this->remindApprovalStatusChange())
                     ->mutateFormDataUsing(function (array $data): array {
                         $data['admin_id'] = Auth::id();
 
@@ -340,6 +356,8 @@ class DocumentsRelationManager extends RelationManager
                             'status_verifikasi' => 'verified',
                             'admin_id' => Auth::id(),
                         ]);
+
+                        $this->remindApprovalStatusChange();
                     }),
                 Action::make('minta_revisi')
                     ->label('Minta Revisi')
@@ -360,7 +378,8 @@ class DocumentsRelationManager extends RelationManager
                         'admin_id' => Auth::id(),
                     ])),
                 EditAction::make()
-                    ->before(fn (array $data, EditAction $action) => $this->haltIfPksBlocked($data['booking_requirement_id'] ?? null, $action)),
+                    ->before(fn (array $data, EditAction $action) => $this->haltIfPksBlocked($data['booking_requirement_id'] ?? null, $action))
+                    ->after(fn () => $this->remindApprovalStatusChange()),
                 Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([

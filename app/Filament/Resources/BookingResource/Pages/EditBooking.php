@@ -61,6 +61,10 @@ class EditBooking extends EditRecord
         $record = $this->getRecord();
         $deadline = $record->signingDeadline();
 
+        if ($record->awaitsApprovalStatusChange()) {
+            return 'LANGKAH BERIKUTNYA: '.Booking::APPROVAL_STATUS_HINT;
+        }
+
         if (! $deadline || in_array($record->status, ['rejected', 'expired', 'cancelled'], true)) {
             return null;
         }
