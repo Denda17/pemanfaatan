@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\ApplicantRestrictedException;
 use App\Notifications\ApplicantDocumentsSubmittedAdminNotification;
 use App\Notifications\BookingStatusChangedNotification;
 use App\Notifications\BookingSubmittedNotification;
@@ -143,6 +144,11 @@ class Booking extends Model
         });
 
         static::creating(function ($booking) {
+            // Pemohon pada Daftar Pembatasan Pemohon (aktif) untuk aset ini tidak boleh membuat pengajuan baru.
+            if ($booking->asset_id && ApplicantRestriction::blocking((int) $booking->asset_id, $booking->only(array_keys(self::IDENTITY_FIELDS)))) {
+                throw ApplicantRestrictedException::withMessages(['restriction' => ApplicantRestriction::ADMIN_BLOCK_MESSAGE]);
+            }
+
             if (empty($booking->kode_booking)) {
                 $prefix = 'BK-'.now()->format('Ym').'-';
                 $latest = static::where('kode_booking', 'like', $prefix.'%')
@@ -784,7 +790,7 @@ class Booking extends Model
         return $messages;
     }
 
-    private static function maskDigits(?string $value): string
+    public static function maskDigits(?string $value): string
     {
         if (empty($value)) {
             return '-';

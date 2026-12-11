@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\ApplicantRestrictedException;
+use App\Models\ApplicantRestriction;
 use App\Models\Asset;
 use App\Models\AssetUnit;
 use App\Models\Booking;
@@ -140,6 +142,17 @@ class BookingController extends Controller
         $user = Auth::user();
         $isBadanUsaha = $validated['tipe_pemohon'] === 'badan_usaha';
 
+        // Pra-cek Daftar Pembatasan Pemohon: setelah identitas dinormalisasi dan divalidasi, sebelum berkas disimpan.
+        // Pesan sengaja netral; hanya identitas yang relevan menurut tipe pemohon yang dicocokkan.
+        if (ApplicantRestriction::blocking($asset->id, [
+            'nik' => $isBadanUsaha ? null : ($validated['nik'] ?? null),
+            'nib' => $isBadanUsaha ? ($validated['nib'] ?? null) : null,
+            'npwp' => $isBadanUsaha ? ($validated['npwp'] ?? null) : null,
+            'nik_penanggung_jawab' => $isBadanUsaha ? ($validated['nik_penanggung_jawab'] ?? null) : null,
+        ])) {
+            return back()->withInput()->with('error', ApplicantRestriction::APPLICANT_BLOCK_MESSAGE);
+        }
+
         $proposalPath = null;
         if ($request->hasFile('proposal_bisnis')) {
             $proposalFile = $request->file('proposal_bisnis');
@@ -237,6 +250,13 @@ class BookingController extends Controller
 
                 return ['booking' => $booking];
             }, 3);
+        } catch (ApplicantRestrictedException) {
+            // Perlombaan langka: entri pembatasan muncul setelah pra-cek. Pesan untuk peminat tetap netral.
+            if ($proposalPath) {
+                Storage::disk('local')->delete($proposalPath);
+            }
+
+            return back()->withInput()->with('error', ApplicantRestriction::APPLICANT_BLOCK_MESSAGE);
         } catch (\Throwable $e) {
             if ($proposalPath) {
                 Storage::disk('local')->delete($proposalPath);
