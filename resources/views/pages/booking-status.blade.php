@@ -533,9 +533,23 @@
         </div>
 
         <div class="min-w-[700px] px-2 py-4">
+            @php
+                    // Tujuan klik tiap tahap (urut prioritas; yang tidak ada di halaman dilewati).
+                    $stepTargets = [
+                        1 => 'detail-permohonan',
+                        2 => 'berkas-persyaratan',
+                        3 => 'catatan-petugas,berkas-persyaratan',
+                        4 => 'berkas-persyaratan',
+                        5 => 'pembayaran-sewa,berkas-persyaratan',
+                        6 => 'berkas-persyaratan',
+                    ];
+                @endphp
             <div class="grid grid-cols-6 gap-2 relative">
                 @foreach($steps as $idx => $st)
-                    <div class="flex flex-col items-center text-center relative group">
+                    <div class="flex flex-col items-center text-center relative group cursor-pointer rounded-2xl hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 transition {{ $st['completed'] || $st['active'] ? '' : 'opacity-70' }}"
+                         role="link" tabindex="0"
+                         data-step-targets="{{ $stepTargets[$st['step']] ?? 'berkas-persyaratan' }}"
+                         title="Klik untuk melihat bagian terkait">
                         
                         <!-- Connecting Line between dots -->
                         @if($idx < count($steps) - 1)
@@ -571,7 +585,7 @@
         </div>
 
         @if($booking->catatan_admin)
-            <div class="mt-8 p-4 sm:p-5 rounded-2xl {{ $booking->is_beauty_contest_winner ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : ($booking->status === 'rejected' ? 'bg-rose-50/80 border-rose-200 text-rose-950' : 'bg-gray-50 border-gray-200 text-gray-700') }} border text-xs">
+            <div id="catatan-petugas" class="scroll-mt-24 mt-8 p-4 sm:p-5 rounded-2xl {{ $booking->is_beauty_contest_winner ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : ($booking->status === 'rejected' ? 'bg-rose-50/80 border-rose-200 text-rose-950' : 'bg-gray-50 border-gray-200 text-gray-700') }} border text-xs">
                 <div class="flex items-center gap-2 font-black {{ $booking->is_beauty_contest_winner ? 'text-emerald-900' : ($booking->status === 'rejected' ? 'text-rose-900' : 'text-gray-900') }} mb-1.5">
                     @if($booking->is_beauty_contest_winner)
                         <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
@@ -596,7 +610,7 @@
         <div class="lg:col-span-8 space-y-8">
             
             <!-- Berkas Persyaratan Status Section -->
-            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-gray-200/90">
+            <div id="berkas-persyaratan" class="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-gray-200/90">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-gray-100 gap-3">
                     <div>
                         <h2 class="text-base font-extrabold text-gray-900 flex items-center gap-2">
@@ -1105,7 +1119,7 @@
             </div>
 
             <!-- Detail Permohonan -->
-            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-gray-200/90">
+            <div id="detail-permohonan" class="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-gray-200/90">
                 <h3 class="text-sm font-extrabold text-gray-900 mb-5 pb-3 border-b border-gray-100">
                     Informasi Data Pemohon
                 </h3>
@@ -1193,7 +1207,7 @@
                 $isInstallment = $booking->skema_pembayaran === 'bertahap';
                 $terminCount = $isInstallment ? max(1, (int) $booking->durasi_sewa_tahun) : 1;
             @endphp
-                <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-blue-200/90 relative overflow-hidden">
+                <div id="pembayaran-sewa" class="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-blue-200/90 relative overflow-hidden">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-gray-100 gap-3">
                         <div class="flex items-start gap-3">
                             <div class="w-10 h-10 rounded-2xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0 shadow-2xs">
@@ -1653,6 +1667,24 @@
 </div>
 
 @push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const goToStepTarget = function (el) {
+            const ids = (el.dataset.stepTargets || '').split(',');
+            const target = ids.map(function (id) { return document.getElementById(id.trim()); }).find(Boolean);
+            if (!target) { return; }
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            target.classList.add('ring-4', 'ring-emerald-300', 'transition');
+            setTimeout(function () { target.classList.remove('ring-4', 'ring-emerald-300'); }, 2000);
+        };
+        document.querySelectorAll('[data-step-targets]').forEach(function (el) {
+            el.addEventListener('click', function () { goToStepTarget(el); });
+            el.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToStepTarget(el); }
+            });
+        });
+    });
+</script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     // 1. Live Countdown Timer
