@@ -277,6 +277,7 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->label(fn (BookingPayment $record): string => $record->hasIssuedPaymentCode() ? 'Perbarui Surat Pemberitahuan Pembayaran (Kode Billing)' : 'Unggah Surat Pemberitahuan Pembayaran (Kode Billing)')
                     ->icon('heroicon-o-qr-code')
                     ->color('info')
+                    ->authorize('issueCode')
                     ->visible(fn (BookingPayment $record): bool => $record->status_pembayaran !== 'lunas')
                     ->form(fn (BookingPayment $record): array => [
                         Forms\Components\TextInput::make('kode_pembayaran')
@@ -384,6 +385,7 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->label('Sahkan Lunas')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
+                    ->authorize('verify')
                     ->requiresConfirmation()
                     ->modalHeading('Konfirmasi Pengesahan Setoran Kasda')
                     ->modalDescription('Pastikan dana setoran sewa ini telah benar-benar masuk dan terkonfirmasi pada mutasi Rekening Kas Umum Daerah (RKUD) Bank BJB.')
@@ -447,6 +449,7 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->label('Tolak / Minta Revisi')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
+                    ->authorize('verify')
                     ->modalHeading('Tolak Bukti Setor / Minta Revisi')
                     ->modalDescription('Penyewa menerima email dan dapat mengunggah ulang bukti setor setelah membaca catatan Anda.')
                     ->visible(fn (BookingPayment $record) => $record->status_pembayaran === 'pending_verifikasi' && ! empty($record->file_path))
