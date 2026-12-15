@@ -616,18 +616,15 @@ class Asset extends Model implements HasMedia
 
     /**
      * Hitung deadline booking 5 hari kerja presisi:
-     * - Hari klik dihitung sebagai hari kerja ke-1 (Senin-Jumat).
+     * - Hari klik dihitung sebagai hari kerja ke-1.
      * - Batas waktu adalah hari kerja ke-5 pukul 23:59:59 WIB.
-     * - Akhir pekan (Sabtu & Minggu) tidak dihitung.
+     * - Akhir pekan (Sabtu & Minggu) serta hari libur nasional/cuti bersama
+     *   yang terdaftar (tabel public_holidays) tidak dihitung.
      */
     public static function calculateBookingDeadline(?\DateTimeInterface $from = null): Carbon
     {
         $start = $from ? Carbon::parse($from) : now();
 
-        if ($start->isWeekend()) {
-            $start = $start->nextWeekday();
-        }
-
-        return $start->addWeekdays(4)->endOfDay();
+        return PublicHoliday::endOfWorkingDays($start, 5);
     }
 }

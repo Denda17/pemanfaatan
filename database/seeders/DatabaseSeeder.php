@@ -45,6 +45,7 @@ class DatabaseSeeder extends Seeder
             BookingRequirementSeeder::class,
             BookingSeeder::class,
             RegulationSeeder::class,
+            PublicHolidaySeeder::class,
         ]);
     }
 }
