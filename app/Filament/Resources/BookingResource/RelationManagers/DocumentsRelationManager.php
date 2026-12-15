@@ -267,7 +267,7 @@ class DocumentsRelationManager extends RelationManager
                     ->date('d M Y')
                     ->description(function ($record): ?string {
                         if ($record->requirement?->kode === 'REQ_PERJANJIAN_SEWA' && $record->tanggal_perjanjian) {
-                            return 'Mulai sewa: '.$record->tanggal_perjanjian->format('d M Y');
+                            return 'Mulai sewa: '.$record->tanggal_perjanjian->translatedFormat('d M Y');
                         }
 
                         if ($record->requirement?->kode !== 'REQ_KEPUTUSAN_GUBERNUR' || ! $record->tanggal_dokumen) {
@@ -282,7 +282,7 @@ class DocumentsRelationManager extends RelationManager
 
                         $deadline = $record->tanggal_dokumen->copy()->addMonthsNoOverflow(3);
                         $lapsed = $record->booking?->status !== 'contract_signed' && $deadline->endOfDay()->isPast();
-                        $lines[] = 'Batas PKS: '.$deadline->format('d M Y').($lapsed ? ' (LEWAT)' : '');
+                        $lines[] = 'Batas PKS: '.$deadline->translatedFormat('d M Y').($lapsed ? ' (LEWAT)' : '');
 
                         return implode(' • ', $lines);
                     })

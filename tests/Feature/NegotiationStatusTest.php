@@ -127,6 +127,19 @@ class NegotiationStatusTest extends TestCase
             ->assertSee('data-step-targets="requirement-REQ_BA_NEGOSIASI,berkas-persyaratan"', false);
     }
 
+    public function test_status_page_after_document_stage_has_no_verification_banner_and_uses_indonesian_months(): void
+    {
+        $booking = $this->booking('contract_signed');
+        $booking->update(['tanggal_booking' => Carbon::create(2026, 12, 3, 9, 30)]);
+
+        $this->actingAs($this->applicant)
+            ->get(route('booking.status', $booking->kode_booking))
+            ->assertOk()
+            ->assertDontSee('Seluruh Berkas Telah Berhasil Dikirimkan')
+            ->assertSee('03 Desember 2026')
+            ->assertDontSee('December');
+    }
+
     public function test_negotiation_booking_can_be_cancelled_without_first_deposit(): void
     {
         $booking = $this->booking('negotiation');

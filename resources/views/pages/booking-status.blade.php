@@ -25,7 +25,7 @@
                     </span>
                 </div>
                 <p class="text-xs text-gray-500 mt-1.5 font-medium">
-                    Diajukan pada: {{ $booking->tanggal_booking ? $booking->tanggal_booking->format('d F Y, H:i') : $booking->created_at->format('d F Y, H:i') }} WIB
+                    Diajukan pada: {{ $booking->tanggal_booking ? $booking->tanggal_booking->translatedFormat('d F Y, H:i') : $booking->created_at->translatedFormat('d F Y, H:i') }} WIB
                 </p>
             </div>
 
@@ -409,7 +409,7 @@
         </div>
 
     {{-- 6. MASA TENGGANG MASIH BERJALAN & BERKAS BELUM LENGKAP --}}
-    @elseif($booking->deadline_at && now()->lte($booking->deadline_at) && !$booking->getCompletenessStats()['is_complete'])
+    @elseif(in_array($booking->status, ['pending', 'document_review'], true) && $booking->deadline_at && now()->lte($booking->deadline_at) && !$booking->getCompletenessStats()['is_complete'])
         <div class="mb-8 bg-gradient-to-br from-amber-500/10 via-amber-50/80 to-white rounded-3xl p-6 sm:p-7 border-2 border-amber-300 shadow-md shadow-amber-500/5 relative overflow-hidden">
             <div class="absolute -right-8 -top-8 w-40 h-40 bg-amber-400/20 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -491,7 +491,7 @@
         </div>
 
     {{-- 7. BERKAS LENGKAP 100% (MENUNGGU VERIFIKASI PETUGAS / AKHIR BATAS WAKTU) --}}
-    @elseif($booking->getCompletenessStats()['is_complete'])
+    @elseif(in_array($booking->status, ['pending', 'document_review'], true) && $booking->getCompletenessStats()['is_complete'])
         <div class="mb-8 bg-gradient-to-br from-emerald-500/10 via-emerald-50/80 to-white rounded-3xl p-6 sm:p-7 border-2 border-emerald-300 shadow-md shadow-emerald-500/5 relative overflow-hidden">
             <div class="flex items-start gap-4">
                 <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-600/25 mt-0.5">

@@ -111,7 +111,7 @@
                                     {{ $item->kode_booking }}
                                 </span>
                                 <span class="text-[11px] text-gray-400 font-medium">
-                                    Diajukan: {{ $item->tanggal_booking ? $item->tanggal_booking->format('d M Y, H:i') : $item->created_at->format('d M Y') }} WIB
+                                    Diajukan: {{ $item->tanggal_booking ? $item->tanggal_booking->translatedFormat('d M Y, H:i') : $item->created_at->translatedFormat('d M Y') }} WIB
                                 </span>
                             </div>
 
