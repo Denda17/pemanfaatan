@@ -162,7 +162,7 @@ class BookingController extends Controller
         $primaryUnitId = ! empty($unitIds) ? $unitIds[0] : null;
         $proposalOriginalName = $request->hasFile('proposal_bisnis') ? $request->file('proposal_bisnis')->getClientOriginalName() : null;
         $proposalSize = $request->hasFile('proposal_bisnis') ? $request->file('proposal_bisnis')->getSize() : null;
-        $proposalMime = $request->hasFile('proposal_bisnis') ? $request->file('proposal_bisnis')->getClientMimeType() : null;
+        $proposalMime = $request->hasFile('proposal_bisnis') ? $request->file('proposal_bisnis')->getMimeType() : null;
 
         try {
             $outcome = DB::transaction(function () use ($asset, $unitIds, $user, $request, $validated, $isBadanUsaha, $proposalPath, $primaryUnitId, $proposalOriginalName, $proposalSize, $proposalMime) {
@@ -600,7 +600,7 @@ class BookingController extends Controller
                     'file_path' => $path,
                     'file_name' => $file->getClientOriginalName(),
                     'file_size' => $file->getSize(),
-                    'file_type' => $file->getClientMimeType(),
+                    'file_type' => $file->getMimeType(),
                     'status_verifikasi' => 'pending',
                     'catatan' => null,
                 ]
@@ -707,7 +707,7 @@ class BookingController extends Controller
                     'file_path' => $path,
                     'file_name' => $file->getClientOriginalName(),
                     'file_size' => $file->getSize(),
-                    'file_type' => $file->getClientMimeType(),
+                    'file_type' => $file->getMimeType(),
                     'status_verifikasi' => 'pending',
                     'catatan' => null, // reset catatan revisi saat pemohon mengunggah ulang
                 ]

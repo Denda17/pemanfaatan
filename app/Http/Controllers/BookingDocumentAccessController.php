@@ -11,7 +11,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
 class BookingDocumentAccessController extends Controller
 {
@@ -26,11 +28,7 @@ class BookingDocumentAccessController extends Controller
 
         $this->logAccess('Lihat Dokumen', "BookingDocument #{$document->id} ({$document->requirement?->nama_persyaratan})", $document->booking);
 
-        return response()->file($path, [
-            'Content-Type' => $document->file_type ?? mime_content_type($path) ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="'.addslashes($document->file_name ?? basename($path)).'"',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $this->serveFile($path, $document->file_name ?? basename($path));
     }
 
     /**
@@ -44,9 +42,7 @@ class BookingDocumentAccessController extends Controller
 
         $this->logAccess('Unduh Dokumen', "BookingDocument #{$document->id} ({$document->requirement?->nama_persyaratan})", $document->booking);
 
-        return response()->download($path, $document->file_name ?? basename($path), [
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $this->serveFile($path, $document->file_name ?? basename($path), inline: false);
     }
 
     /**
@@ -65,11 +61,7 @@ class BookingDocumentAccessController extends Controller
 
         $this->logAccess('Lihat Bukti Bayar', "BookingPayment #{$payment->id} (Termin ke-{$payment->termin_ke})", $booking);
 
-        return response()->file($path, [
-            'Content-Type' => mime_content_type($path) ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="'.addslashes($payment->file_name ?? basename($path)).'"',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $this->serveFile($path, $payment->file_name ?? basename($path));
     }
 
     /**
@@ -92,11 +84,7 @@ class BookingDocumentAccessController extends Controller
 
         $this->logAccess('Lihat Kode Bayar Termin', "BookingPayment #{$payment->id} (Termin ke-{$payment->termin_ke})", $booking);
 
-        return response()->file($path, [
-            'Content-Type' => mime_content_type($path) ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="'.addslashes($payment->kode_bayar_file_name ?? basename($path)).'"',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $this->serveFile($path, $payment->kode_bayar_file_name ?? basename($path));
     }
 
     /**
@@ -118,11 +106,7 @@ class BookingDocumentAccessController extends Controller
 
         $this->logAccess('Lihat Proposal Bisnis', "Proposal Bisnis Booking #{$booking->kode_booking}", $booking);
 
-        return response()->file($path, [
-            'Content-Type' => mime_content_type($path) ?: 'application/pdf',
-            'Content-Disposition' => 'inline; filename="Proposal-'.$booking->kode_booking.'.pdf"',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $this->serveFile($path, 'Proposal-'.$booking->kode_booking.'.pdf');
     }
 
     /**
@@ -141,11 +125,45 @@ class BookingDocumentAccessController extends Controller
 
         $this->logAccess('Lihat Berita Acara Seleksi', "Booking #{$booking->id} ({$booking->kode_booking})", $booking);
 
-        return response()->file($path, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="Berita_Acara_Seleksi_Beauty_Contest.pdf"',
+        return $this->serveFile($path, 'Berita_Acara_Seleksi_Beauty_Contest.pdf');
+    }
+
+    /**
+     * Tipe berkas yang boleh ditampilkan langsung di browser (inline). Tipe lain selalu diunduh.
+     */
+    private const INLINE_MIME_TYPES = [
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+    ];
+
+    /**
+     * Sajikan berkas dengan tipe hasil deteksi isi di server (bukan klaim pengunggah),
+     * agar berkas berisi HTML/skrip tidak pernah dijalankan browser di domain aplikasi.
+     */
+    protected function serveFile(string $path, string $displayName, bool $inline = true): BinaryFileResponse
+    {
+        $detectedType = (string) mime_content_type($path);
+        $isInlineSafe = in_array($detectedType, self::INLINE_MIME_TYPES, true);
+
+        $response = new BinaryFileResponse($path, 200, [
+            'Content-Type' => $isInlineSafe ? $detectedType : 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
-        ]);
+        ], false);
+
+        $fallback = Str::of(Str::ascii($displayName))->replaceMatches('/[^A-Za-z0-9._ -]/', '_')->toString() ?: 'dokumen';
+
+        $response->setContentDisposition(
+            $inline && $isInlineSafe ? ResponseHeaderBag::DISPOSITION_INLINE : ResponseHeaderBag::DISPOSITION_ATTACHMENT,
+            $displayName,
+            $fallback,
+        );
+
+        // Dokumen berisi data pribadi: jangan disimpan cache bersama (proxy/CDN).
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 
     /**
