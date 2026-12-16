@@ -10,12 +10,20 @@ use Illuminate\Console\Command;
 
 class GenerateKasdaPaymentsCommand extends Command
 {
-    protected $signature = 'bmd:generate-kasda-payments';
+    protected $signature = 'bmd:generate-kasda-payments {--force-demo-data : Izinkan di produksi; hasilnya tetap data rekaan}';
 
-    protected $description = 'Menghasilkan termin setoran Kasda (STS / NTPN) untuk kontrak sewa BMD aktif hasil impor (kontrak hasil aplikasi dikecualikan: pembayarannya tercatat di booking)';
+    protected $description = 'HANYA UNTUK UJI COBA: menghasilkan termin setoran Kasda (STS / NTPN) REKAAN untuk kontrak sewa BMD aktif hasil impor (kontrak hasil aplikasi dikecualikan: pembayarannya tercatat di booking)';
 
     public function handle(): int
     {
+        if (app()->environment('production') && ! $this->option('force-demo-data')) {
+            $this->error('Ditolak: perintah ini membuat data setoran REKAAN (STS palsu, tanggal bayar acak, status lunas) dan tidak boleh dijalankan di produksi.');
+            $this->line('Riwayat pembayaran kontrak impor dikelola petugas. Gunakan --force-demo-data hanya bila memang disengaja.');
+
+            return self::FAILURE;
+        }
+
+        $this->warn('PERINGATAN: seluruh catatan yang dihasilkan adalah data rekaan untuk uji coba, bukan catatan resmi.');
         $this->info('=== GENERATE TERMIN PEMBAYARAN KASDA SEWA BMD ===');
 
         $adminUser = User::first();
