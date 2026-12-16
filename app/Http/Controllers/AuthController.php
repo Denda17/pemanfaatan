@@ -6,6 +6,8 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -91,17 +93,29 @@ class AuthController extends Controller
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $user = User::where('email', $credentials['email'])->first();
+        $lockKey = $this->loginLockKey($credentials['email'], $request->ip());
+        $lockedUntil = (int) Cache::get($lockKey, 0);
 
-        if ($user && ! $user->is_active) {
-            return back()->withErrors([
-                'email' => 'Akun Anda sedang dinonaktifkan oleh administrator. Silakan hubungi UPTD Pengamanan dan Pemanfaatan Aset Jabar.',
-            ])->onlyInput('email');
+        if ($lockedUntil > now()->timestamp) {
+            return $this->lockedResponse($lockedUntil);
+        }
+
+        // Status nonaktif baru diberitahukan setelah kata sandi terbukti benar,
+        // agar tebakan email tidak dapat membedakan akun yang ada atau nonaktif.
+        if (Auth::validate(['email' => $credentials['email'], 'password' => $credentials['password']])) {
+            $user = User::where('email', $credentials['email'])->first();
+
+            if ($user && ! $user->is_active) {
+                return back()->withErrors([
+                    'email' => 'Akun Anda sedang dinonaktifkan oleh administrator. Silakan hubungi UPTD Pengamanan dan Pemanfaatan Aset Jabar.',
+                ])->onlyInput('email');
+            }
         }
 
         $remember = $request->boolean('remember');
 
         if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true], $remember)) {
+            RateLimiter::clear($this->loginFailureKey($credentials['email'], $request->ip()));
             $request->session()->regenerate();
             $loggedInUser = Auth::user();
 
@@ -116,8 +130,58 @@ class AuthController extends Controller
                 ->with('success', 'Selamat datang kembali, '.$loggedInUser->name.'! Anda dapat memantau permohonan atau mengajukan sewa aset.');
         }
 
+        if ($lockedUntil = $this->recordFailedLogin($credentials['email'], $request->ip())) {
+            return $this->lockedResponse($lockedUntil);
+        }
+
         return back()->withErrors([
             'email' => 'Alamat email atau kata sandi yang Anda masukkan salah.',
+        ])->onlyInput('email');
+    }
+
+    /** Gagal berturut-turut yang memicu penguncian, dan lamanya (menit). */
+    private const LOGIN_MAX_FAILURES = 5;
+
+    private const LOGIN_LOCK_MINUTES = 15;
+
+    private function loginFailureKey(string $email, ?string $ip): string
+    {
+        return 'login-failures|'.mb_strtolower($email).'|'.$ip;
+    }
+
+    private function loginLockKey(string $email, ?string $ip): string
+    {
+        return 'login-lock|'.mb_strtolower($email).'|'.$ip;
+    }
+
+    /**
+     * Catat percobaan gagal; setelah batas tercapai kunci kombinasi email dan IP selama 15 menit.
+     * Penguncian per kombinasi mencegah orang lain mengunci akun korban dari alamat IP berbeda.
+     *
+     * @return int|null waktu (timestamp) kunci berakhir bila baru terkunci
+     */
+    private function recordFailedLogin(string $email, ?string $ip): ?int
+    {
+        $window = self::LOGIN_LOCK_MINUTES * 60;
+        $failures = RateLimiter::hit($this->loginFailureKey($email, $ip), $window);
+
+        if ($failures < self::LOGIN_MAX_FAILURES) {
+            return null;
+        }
+
+        $until = now()->addMinutes(self::LOGIN_LOCK_MINUTES)->timestamp;
+        Cache::put($this->loginLockKey($email, $ip), $until, $window);
+        RateLimiter::clear($this->loginFailureKey($email, $ip));
+
+        return $until;
+    }
+
+    private function lockedResponse(int $lockedUntil): RedirectResponse
+    {
+        $minutes = max(1, (int) ceil(($lockedUntil - now()->timestamp) / 60));
+
+        return back()->withErrors([
+            'email' => "Terlalu banyak percobaan masuk yang gagal. Demi keamanan, coba lagi dalam {$minutes} menit.",
         ])->onlyInput('email');
     }
 
