@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\BookingResource;
+use App\Filament\Resources\BookingResource\Pages\EditBooking;
 use App\Models\ApplicantRestriction;
 use App\Models\Asset;
 use App\Models\AuditLog;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\Concerns\ProvidesApplicantIdentity;
 use Tests\TestCase;
 
@@ -141,5 +143,19 @@ class AuditAndTransitionGuardTest extends TestCase
     public function test_cancelled_status_has_a_label_in_admin_options(): void
     {
         $this->assertSame('Dibatalkan Petugas', BookingResource::allStatusOptions()['cancelled']);
+    }
+
+    public function test_booking_audit_modal_lists_changes_with_money_formatting(): void
+    {
+        $admin = $this->admin();
+        $booking = $this->booking('negotiation', ['nilai_sewa_tahunan' => 10000000, 'total_nilai_sewa' => 20000000]);
+        $this->actingAs($admin);
+        $booking->update(['nilai_sewa_tahunan' => 12000000]);
+
+        Livewire::test(EditBooking::class, ['record' => $booking->getRouteKey()])
+            ->mountAction('riwayat_audit')
+            ->assertSee('Nilai sewa diubah')
+            ->assertSee('Rp 12.000.000')
+            ->assertSee($admin->name);
     }
 }

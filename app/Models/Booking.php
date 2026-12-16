@@ -563,6 +563,11 @@ class Booking extends Model
         return $this->hasMany(BookingDocument::class);
     }
 
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class)->latest('id');
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(BookingPayment::class)->orderBy('termin_ke');

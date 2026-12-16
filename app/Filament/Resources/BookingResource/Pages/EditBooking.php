@@ -322,6 +322,17 @@ class EditBooking extends EditRecord
                 ->color('gray')
                 ->url(fn (Booking $record): string => route('booking.status', $record->kode_booking), true),
 
+            Actions\Action::make('riwayat_audit')
+                ->label('Riwayat Perubahan')
+                ->icon('heroicon-o-clock')
+                ->color('gray')
+                ->modalHeading(fn (Booking $record): string => 'Riwayat Perubahan '.$record->kode_booking)
+                ->modalContent(fn (Booking $record) => view('filament.booking-audit-log', [
+                    'logs' => $record->auditLogs()->with('user')->get(),
+                ]))
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Tutup'),
+
             Actions\ActionGroup::make([
                 Actions\DeleteAction::make()
                     ->label('Hapus Pengajuan Permanen'),
