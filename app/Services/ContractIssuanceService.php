@@ -50,6 +50,7 @@ class ContractIssuanceService
                     'besaran_sewa_tahunan' => $booking->nilai_sewa_tahunan,
                     'total_sewa' => $booking->total_nilai_sewa ?? $booking->contractTotalValue((float) $booking->nilai_sewa_tahunan),
                     'estimasi_tarif_tahunan_saat_pks' => $booking->estimatedAnnualTariff(),
+                    'faktor_penyesuaian' => $booking->paymentFactor(),
                     'mekanisme_pembayaran' => $booking->skema_pembayaran === 'bertahap' ? 'Bertahap' : 'Sekaligus',
                     'nomor_kepgub' => $booking->kepgubDocument()?->nomor_dokumen,
                     'nomor_perjanjian' => $pks->nomor_dokumen,

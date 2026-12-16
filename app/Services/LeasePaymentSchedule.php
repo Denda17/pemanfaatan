@@ -45,7 +45,10 @@ class LeasePaymentSchedule
             ]]];
         }
 
-        $factor = Booking::paymentAdjustmentFactor($booking->skema_pembayaran, $years);
+        // Faktor dibekukan saat PKS terbit; tabel yang berlaku hanya dipakai bila snapshot tidak ada.
+        $factor = $lease->faktor_penyesuaian !== null
+            ? (float) $lease->faktor_penyesuaian
+            : Booking::paymentAdjustmentFactor($booking->skema_pembayaran, $years);
         $installment = $annual !== null ? round($annual * $factor, 2) : null;
         $payments = $booking->payments->keyBy('termin_ke');
         $rows = [];

@@ -30,6 +30,7 @@ class AssetPemanfaatan extends Model
         'jangka_waktu_teks',
         'total_sewa',
         'estimasi_tarif_tahunan_saat_pks',
+        'faktor_penyesuaian',
         'mekanisme_pembayaran',
         'nomor_persetujuan',
         'nomor_kepgub',
@@ -45,6 +46,7 @@ class AssetPemanfaatan extends Model
         'besaran_sewa_tahunan' => 'decimal:2',
         'total_sewa' => 'decimal:2',
         'estimasi_tarif_tahunan_saat_pks' => 'decimal:2',
+        'faktor_penyesuaian' => 'decimal:2',
         'jangka_waktu_tahun' => 'integer',
         'tanggal_awal' => 'date',
         'tanggal_akhir' => 'date',
@@ -134,6 +136,15 @@ class AssetPemanfaatan extends Model
     {
         if ($this->besaran_sewa_tahunan === null) {
             return null;
+        }
+
+        if ($this->booking?->skema_pembayaran !== 'bertahap') {
+            return null;
+        }
+
+        // Faktor dibekukan saat PKS terbit; kontrak tanpa snapshot memakai tabel yang berlaku.
+        if ($this->faktor_penyesuaian !== null) {
+            return round((float) $this->besaran_sewa_tahunan * (float) $this->faktor_penyesuaian, 2);
         }
 
         return $this->booking?->installmentAmount((float) $this->besaran_sewa_tahunan);

@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Filament\Resources\BookingResource\Pages\EditBooking;
 use App\Filament\Resources\BookingResource\RelationManagers\TerminPaymentsRelationManager;
 use App\Models\Asset;
+use App\Models\AssetPemanfaatan;
 use App\Models\Booking;
 use App\Models\BookingDocument;
 use App\Models\BookingPayment;
 use App\Models\BookingRequirement;
 use App\Models\User;
 use App\Services\ContractIssuanceService;
+use App\Services\LeasePaymentSchedule;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
@@ -220,5 +222,36 @@ class InstallmentScheduleTest extends TestCase
             ->assertOk()
             ->assertSee('Dapat diminta mulai 07 November 2027')
             ->assertSee('07 Des 2027');
+    }
+
+    public function test_adjustment_factor_is_frozen_on_the_lease_and_used_by_displays(): void
+    {
+        $booking = $this->booking('bertahap', 3);
+        $this->issue($booking);
+
+        $lease = AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertEquals(1.25, (float) $lease->faktor_penyesuaian);
+        $this->assertEquals(75000000, $lease->bayar_per_tahun);
+
+        // Simulasi tabel faktor berubah di masa depan: kontrak lama tetap memakai faktor yang dibekukan.
+        $lease->forceFill(['faktor_penyesuaian' => 1.30, 'total_sewa' => 60000000 * 3 * 1.30])->save();
+        $lease->refresh();
+
+        $this->assertEquals(78000000, $lease->bayar_per_tahun);
+
+        $schedule = app(LeasePaymentSchedule::class)->for($lease);
+        $this->assertSame(1.30, $schedule['factor']);
+        $this->assertNull($schedule['note']);
+    }
+
+    public function test_lease_without_a_frozen_factor_falls_back_to_the_current_table(): void
+    {
+        $booking = $this->booking('bertahap', 3);
+        $this->issue($booking);
+
+        $lease = AssetPemanfaatan::where('booking_id', $booking->id)->firstOrFail();
+        $lease->forceFill(['faktor_penyesuaian' => null])->save();
+
+        $this->assertEquals(75000000, $lease->fresh()->bayar_per_tahun);
     }
 }
