@@ -139,7 +139,11 @@ class TerminPaymentsRelationManager extends RelationManager
                 Forms\Components\TextInput::make('nominal_disetor')
                     ->label('Nominal Setoran Riil (Rp)')
                     ->numeric()
-                    ->prefix('Rp'),
+                    ->prefix('Rp')
+                    ->disabled(fn (?BookingPayment $record): bool => $record?->status_pembayaran === 'lunas')
+                    ->helperText(fn (?BookingPayment $record): ?string => $record?->status_pembayaran === 'lunas'
+                        ? 'Terkunci: setoran sudah lunas. Gunakan tindakan Koreksi / Batalkan Pengesahan.'
+                        : null),
 
                 Forms\Components\TextInput::make('nomor_sts')
                     ->label('Nomor STS / NTPD / No. Transaksi BJB')
@@ -150,15 +154,24 @@ class TerminPaymentsRelationManager extends RelationManager
 
                 Forms\Components\Select::make('status_pembayaran')
                     ->label('Status Verifikasi Setoran')
-                    ->options([
+                    ->options(fn (?BookingPayment $record): array => array_filter([
                         'menunggu_pembayaran' => 'Belum Dibayar',
                         'kode_diminta' => 'Diminta Kode Bayar oleh Penyewa',
                         'kode_terbit' => 'Kode Bayar Terbit (Siap Dibayar)',
                         'pending_verifikasi' => 'Menunggu Verifikasi Kasda',
-                        'lunas' => 'Lunas (Disetor ke Rekening Kasda)',
+                        'lunas' => $record?->status_pembayaran === 'lunas' ? 'Lunas (Disetor ke Rekening Kasda)' : null,
                         'ditolak' => 'Perlu Perbaikan / Ditolak',
-                    ])
+                    ], fn (?string $label): bool => $label !== null))
                     ->required()
+                    ->rules([
+                        fn (?BookingPayment $record): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                            if ($value === 'lunas' && $record?->status_pembayaran !== 'lunas') {
+                                $fail('Status Lunas hanya dapat diberikan lewat tindakan Sahkan Lunas.');
+                            }
+                        },
+                    ])
+                    ->disabled(fn (?BookingPayment $record): bool => $record?->status_pembayaran === 'lunas')
+                    ->helperText('Status Lunas hanya dapat diberikan lewat tindakan Sahkan Lunas, dan diubah lewat Koreksi / Batalkan Pengesahan.')
                     ->default('menunggu_pembayaran'),
 
                 Forms\Components\FileUpload::make('file_path')
@@ -175,13 +188,6 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->label('Catatan Hasil Rekonsiliasi Kasda')
                     ->rows(2)
                     ->columnSpanFull(),
-
-                Forms\Components\Select::make('verified_by')
-                    ->label('Diverifikasi oleh Petugas')
-                    ->relationship('verifier', 'name', fn ($query) => $query->where('role', 'admin'))
-                    ->default(fn () => Auth::id())
-                    ->searchable()
-                    ->preload(),
             ]);
     }
 
@@ -354,6 +360,7 @@ class TerminPaymentsRelationManager extends RelationManager
                             return;
                         }
 
+                        $record->auditAction = 'terbitkan_kode';
                         $record->update([
                             'kode_pembayaran' => $data['kode_pembayaran'] ?? $record->kode_pembayaran,
                             'kode_bayar_file_path' => $data['kode_bayar_file_path'] ?? $record->kode_bayar_file_path,
@@ -426,6 +433,8 @@ class TerminPaymentsRelationManager extends RelationManager
                     ->action(function (BookingPayment $record, array $data) {
                         $differs = static::differs($data['nominal_disetor'], static::expectedAmount($record));
 
+                        $record->auditAction = 'sahkan_lunas';
+                        $record->auditReason = $differs ? ($data['catatan_selisih'] ?? null) : null;
                         $record->update([
                             'nominal_disetor' => $data['nominal_disetor'],
                             'catatan' => $differs && filled($data['catatan_selisih'] ?? null) ? 'Selisih setoran: '.$data['catatan_selisih'] : $record->catatan,
@@ -462,6 +471,8 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->maxLength(1000),
                     ])
                     ->action(function (BookingPayment $record, array $data): void {
+                        $record->auditAction = 'tolak_bukti';
+                        $record->auditReason = $data['catatan'];
                         $record->update([
                             'status_pembayaran' => 'ditolak',
                             'catatan' => $data['catatan'],
@@ -475,6 +486,96 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->warning()
                             ->send();
                     }),
+
+                Tables\Actions\Action::make('koreksi_pengesahan')
+                    ->label('Koreksi / Batalkan Pengesahan')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('warning')
+                    ->authorize('verify')
+                    ->visible(fn (BookingPayment $record): bool => $record->status_pembayaran === 'lunas')
+                    ->modalHeading('Koreksi / Batalkan Pengesahan Lunas')
+                    ->modalDescription('Setiap koreksi tercatat di riwayat perubahan beserta alasannya.')
+                    ->fillForm(fn (BookingPayment $record): array => ['nominal_disetor' => $record->nominal_disetor])
+                    ->form([
+                        Forms\Components\Radio::make('jenis')
+                            ->label('Jenis Tindakan')
+                            ->options([
+                                'koreksi_nominal' => 'Koreksi nominal disetor (tetap lunas)',
+                                'batalkan' => 'Batalkan pengesahan (kembali menunggu verifikasi)',
+                            ])
+                            ->default('koreksi_nominal')
+                            ->required()
+                            ->live(),
+                        Forms\Components\TextInput::make('nominal_disetor')
+                            ->label('Nominal Disetor yang Benar (Rp)')
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->minValue(1)
+                            ->required(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_nominal')
+                            ->visible(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_nominal'),
+                        Forms\Components\Textarea::make('alasan')
+                            ->label('Alasan Koreksi (wajib, tercatat di riwayat)')
+                            ->rows(3)
+                            ->required()
+                            ->minLength(10)
+                            ->maxLength(1000),
+                    ])
+                    ->action(function (BookingPayment $record, array $data): void {
+                        $booking = $record->booking;
+                        $isFirst = (int) $record->termin_ke === 1;
+
+                        if ($data['jenis'] === 'batalkan' && $isFirst && $booking
+                            && ($booking->status === 'contract_signed' || $booking->documents()->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))->exists())) {
+                            Notification::make()
+                                ->title('Pengesahan Tidak Dapat Dibatalkan')
+                                ->body('PKS sudah dicatat berdasarkan setoran pertama ini. Hapus/koreksi PKS terlebih dahulu, atau gunakan koreksi nominal.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        $record->settlementUnlocked = true;
+                        $record->auditReason = $data['alasan'];
+
+                        if ($data['jenis'] === 'koreksi_nominal') {
+                            $record->auditAction = 'koreksi_nominal';
+                            $record->update(['nominal_disetor' => $data['nominal_disetor']]);
+
+                            if ($isFirst) {
+                                $booking?->update(['nominal_disetor_pertama' => $data['nominal_disetor']]);
+                            }
+                        } else {
+                            $record->auditAction = 'batalkan_pengesahan';
+                            $record->update([
+                                'status_pembayaran' => 'pending_verifikasi',
+                                'verified_by' => null,
+                                'verified_at' => null,
+                            ]);
+
+                            if ($isFirst) {
+                                $booking?->update(['nominal_disetor_pertama' => null]);
+                            }
+                        }
+
+                        Notification::make()
+                            ->title($data['jenis'] === 'koreksi_nominal' ? 'Nominal Setoran Dikoreksi' : 'Pengesahan Dibatalkan')
+                            ->body(static::terminLabel($record).' diperbarui dan tercatat di riwayat perubahan.')
+                            ->warning()
+                            ->send();
+                    }),
+
+                Tables\Actions\Action::make('riwayat_perubahan')
+                    ->label('Riwayat Perubahan')
+                    ->icon('heroicon-o-clock')
+                    ->color('gray')
+                    ->authorize('view')
+                    ->modalHeading(fn (BookingPayment $record): string => 'Riwayat Perubahan '.static::terminLabel($record))
+                    ->modalContent(fn (BookingPayment $record) => view('filament.booking-payment-audit-log', [
+                        'logs' => $record->auditLogs()->with('user')->get(),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup'),
 
                 Tables\Actions\ActionGroup::make([
                     Tables\Actions\EditAction::make(),

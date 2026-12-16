@@ -123,7 +123,9 @@ class PksPaymentGuardTest extends TestCase
             'file_path' => 'booking-documents/pks.pdf',
             'status_verifikasi' => 'pending',
         ]);
+        $payment->settlementUnlocked = true;
         $payment->update(['status_pembayaran' => 'pending_verifikasi']);
+        $payment->settlementUnlocked = false;
 
         $this->manager()->callTableAction('verifikasi', $pks);
         $this->assertSame('pending', $pks->fresh()->status_verifikasi);

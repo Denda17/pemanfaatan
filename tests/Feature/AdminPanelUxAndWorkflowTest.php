@@ -120,7 +120,9 @@ class AdminPanelUxAndWorkflowTest extends TestCase
             'status_verifikasi' => 'verified',
             'admin_id' => $admin->id,
         ]);
+        $payment->settlementUnlocked = true;
         $payment->update(['status_pembayaran' => 'pending_verifikasi']);
+        $payment->settlementUnlocked = false;
 
         Livewire::actingAs($admin)
             ->test(EditBooking::class, ['record' => $booking->id])

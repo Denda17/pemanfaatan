@@ -7,7 +7,9 @@ use App\Notifications\PaymentStatusChangedNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
 
 class BookingPayment extends Model
@@ -19,6 +21,29 @@ class BookingPayment extends Model
 
     /** Status awal baris termin terjadwal (belum diminta); sama dengan default kolom. */
     public const STATUS_SCHEDULED = 'menunggu_pembayaran';
+
+    /** Kolom sensitif yang perubahannya dicatat ke jejak audit. */
+    public const AUDITED_ATTRIBUTES = [
+        'termin_ke',
+        'nominal_kewajiban',
+        'nominal_disetor',
+        'nomor_sts',
+        'kode_pembayaran',
+        'tanggal_bayar',
+        'tanggal_jatuh_tempo',
+        'file_path',
+        'status_pembayaran',
+        'verified_by',
+        'verified_at',
+    ];
+
+    /** Nama aksi resmi yang dicatat pada jejak audit; diisi oleh tindakan petugas sebelum menyimpan. */
+    public ?string $auditAction = null;
+
+    public ?string $auditReason = null;
+
+    /** Hanya tindakan resmi (koreksi/batalkan pengesahan) yang boleh mengubah setoran yang sudah lunas. */
+    public bool $settlementUnlocked = false;
 
     protected $fillable = [
         'booking_id',
@@ -61,12 +86,35 @@ class BookingPayment extends Model
 
     protected static function booted(): void
     {
-        static::created(fn (BookingPayment $payment) => $payment->sendStatusNotifications());
+        static::created(function (BookingPayment $payment) {
+            $payment->recordAudit('dibuat', [], $payment->only(self::AUDITED_ATTRIBUTES));
+            $payment->sendStatusNotifications();
+        });
+
+        static::updating(function (BookingPayment $payment) {
+            $lockedChange = $payment->getOriginal('status_pembayaran') === 'lunas'
+                && ($payment->isDirty('status_pembayaran') || $payment->isDirty('nominal_disetor'));
+
+            if ($lockedChange && ! $payment->settlementUnlocked) {
+                throw new \LogicException('Setoran yang sudah disahkan lunas hanya dapat diubah lewat tindakan Koreksi / Batalkan Pengesahan.');
+            }
+        });
 
         static::updated(function (BookingPayment $payment) {
+            $changed = array_intersect_key($payment->getChanges(), array_flip(self::AUDITED_ATTRIBUTES));
+
+            if ($changed !== []) {
+                $old = array_intersect_key($payment->getOriginal(), $changed);
+                $payment->recordAudit($payment->auditAction ?? 'diubah', $old, $changed);
+            }
+
             if ($payment->wasChanged('status_pembayaran')) {
                 $payment->sendStatusNotifications();
             }
+        });
+
+        static::deleted(function (BookingPayment $payment) {
+            $payment->recordAudit('dihapus', $payment->only(self::AUDITED_ATTRIBUTES), []);
         });
     }
 
@@ -94,6 +142,29 @@ class BookingPayment extends Model
                 Notification::send($admins, new PaymentActionRequiredAdminNotification($this));
             }
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $old
+     * @param  array<string, mixed>  $new
+     */
+    public function recordAudit(string $action, array $old, array $new): void
+    {
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'auditable_type' => static::class,
+            'auditable_id' => $this->getKey(),
+            'booking_id' => $this->booking_id,
+            'action' => $action,
+            'old_values' => $old === [] ? null : $old,
+            'new_values' => $new === [] ? null : $new,
+            'reason' => $this->auditReason,
+        ]);
+    }
+
+    public function auditLogs(): MorphMany
+    {
+        return $this->morphMany(AuditLog::class, 'auditable')->latest('id');
     }
 
     public function booking(): BelongsTo
