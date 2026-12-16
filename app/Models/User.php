@@ -28,7 +28,7 @@ class User extends Authenticatable implements FilamentUser
         'is_active',
     ];
 
-    private ?bool $hasActiveLease = null;
+    private ?bool $hasLease = null;
 
     protected $hidden = [
         'password',
@@ -95,14 +95,15 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Penyewa punya kontrak yang masih berjalan (aktif atau akan berakhir). Menu "Sewa Saya" hanya tampil bila benar.
+     * Penyewa punya kontrak sewa, berjalan maupun sudah berakhir (kontrak yang masih diproses tidak dihitung).
+     * Menu "Sewa Saya" tampil bila benar, supaya riwayat tetap terjangkau setelah sewa berakhir.
      */
-    public function hasActiveLease(): bool
+    public function hasLease(): bool
     {
-        return $this->hasActiveLease ??= $this->isPemohon()
+        return $this->hasLease ??= $this->isPemohon()
             && AssetPemanfaatan::query()
                 ->visibleTo($this)
-                ->where(fn ($q) => $q->statusLaporan('aktif')->orWhere(fn ($q) => $q->statusLaporan('akan_berakhir')))
+                ->where(fn ($q) => $q->whereNull('kategori_status')->orWhere('kategori_status', '!=', 'dalam_proses'))
                 ->exists();
     }
 

@@ -246,7 +246,7 @@ class MyLeasesTest extends TestCase
             ->assertSee(route('booking.status', $lease->booking->kode_booking), false);
     }
 
-    public function test_the_my_leases_menu_shows_only_when_the_tenant_has_a_running_lease(): void
+    public function test_the_my_leases_menu_shows_when_the_tenant_has_a_lease(): void
     {
         $this->actingAs($this->tenant)->get(route('home'))->assertOk()->assertDontSee(route('lease.my'), false);
 
@@ -262,12 +262,18 @@ class MyLeasesTest extends TestCase
         $this->actingAs($this->tenant)->get(route('home'))->assertSee(route('lease.my'), false);
     }
 
-    public function test_the_menu_is_hidden_when_every_lease_has_ended_or_is_still_in_process(): void
+    public function test_the_menu_stays_visible_after_every_lease_has_ended_so_history_is_reachable(): void
     {
         $this->lease('Objek Selesai', leaseOverrides: ['tanggal_awal' => '2023-01-01', 'tanggal_akhir' => '2024-12-31']);
+
+        $this->actingAs($this->tenant)->get(route('home'))->assertOk()->assertSee(route('lease.my'), false);
+        $this->actingAs($this->tenant)->get(route('lease.my'))->assertOk()->assertSee('Objek Selesai');
+    }
+
+    public function test_the_menu_is_hidden_when_the_only_lease_is_still_in_process(): void
+    {
         $this->lease('Objek Diproses', leaseOverrides: ['kategori_status' => 'dalam_proses']);
 
         $this->actingAs($this->tenant)->get(route('home'))->assertOk()->assertDontSee(route('lease.my'), false);
-        $this->actingAs($this->tenant)->get(route('lease.my'))->assertOk()->assertSee('Objek Selesai');
     }
 }
