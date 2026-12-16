@@ -103,6 +103,7 @@ class BookingResource extends Resource
             'approved' => 'Disetujui Gubernur (Keputusan Gubernur Terbit)',
             'contract_signed' => 'PKS Ditandatangani & Sewa Aktif',
             'rejected' => 'Dibatalkan / Tidak Memenuhi Syarat',
+            'cancelled' => 'Dibatalkan Petugas',
             'expired' => 'Gugur / Melewati Batas Waktu 5 Hari Kerja',
         ];
     }
@@ -137,7 +138,14 @@ class BookingResource extends Resource
         }
 
         $current = $record->getOriginal('status') ?? $record->status;
-        $permitted = array_merge([$current], $record->allowedAdminStatusTargets());
+        $targets = $record->allowedAdminStatusTargets();
+
+        // Selama jendela 5 hari kerja masih berjalan, tujuan yang pasti ditolak model tidak ditawarkan.
+        if ($record->isSubmissionWindowOpen()) {
+            $targets = array_values(array_diff($targets, Booking::WINDOW_GATED_TARGETS));
+        }
+
+        $permitted = array_merge([$current], $targets);
 
         return array_intersect_key($all, array_flip($permitted));
     }
@@ -549,6 +557,7 @@ class BookingResource extends Resource
                         'contract_signed' => 'success',
                         'rejected' => 'danger',
                         'expired' => 'danger',
+                        'cancelled' => 'danger',
                         default => 'secondary',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
@@ -562,6 +571,7 @@ class BookingResource extends Resource
                         'contract_signed' => 'PKS Terbit',
                         'rejected' => 'Ditolak',
                         'expired' => 'Gugur',
+                        'cancelled' => 'Dibatalkan',
                         default => $state,
                     }),
 
@@ -660,6 +670,7 @@ class BookingResource extends Resource
                         'approved' => 'Disetujui Gubernur',
                         'contract_signed' => 'PKS Terbit',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan Petugas',
                         'expired' => 'Gugur (Batas Waktu)',
                     ]),
             ])

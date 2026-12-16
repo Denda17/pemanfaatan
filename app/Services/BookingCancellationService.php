@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ApplicantRestriction;
+use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -75,6 +76,7 @@ class BookingCancellationService
                 throw new \DomainException('Batas 3 bulan sejak Keputusan Gubernur belum terlampaui.');
             }
 
+            $previousStatus = $booking->status;
             $label = ApplicantRestriction::KATEGORI_LABELS[$kategori];
             $booking->statusChangeReason = 'Dibatalkan petugas: '.$label.($catatan ? '. Catatan: '.$catatan : '');
             $booking->cancellationCategory = $kategori;
@@ -91,7 +93,7 @@ class BookingCancellationService
                 }
             }
 
-            return ApplicantRestriction::create([
+            $restriction = ApplicantRestriction::create([
                 'booking_id' => $booking->id,
                 'asset_id' => $booking->asset_id,
                 'tipe_pemohon' => $booking->tipe_pemohon,
@@ -108,6 +110,18 @@ class BookingCancellationService
                 'cancelled_at' => now(),
                 'status' => ApplicantRestriction::STATUS_AKTIF,
             ]);
+
+            AuditLog::create([
+                'user_id' => $admin->id,
+                'auditable_type' => ApplicantRestriction::class,
+                'auditable_id' => $restriction->id,
+                'booking_id' => $booking->id,
+                'action' => 'pengajuan_dibatalkan_petugas',
+                'new_values' => ['kategori_alasan' => $kategori, 'status_sebelumnya' => $previousStatus],
+                'reason' => $catatan,
+            ]);
+
+            return $restriction;
         });
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ApplicantRestriction;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -57,6 +58,21 @@ class ApplicantRestrictionService
                 'nomor_surat_pencabutan' => $nomorSurat,
                 'tanggal_surat_pencabutan' => $tanggalSurat,
                 'alasan_pencabutan' => $alasan,
+            ]);
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'auditable_type' => ApplicantRestriction::class,
+                'auditable_id' => $locked->id,
+                'booking_id' => $locked->booking_id,
+                'action' => 'pembatasan_dicabut',
+                'old_values' => ['status' => ApplicantRestriction::STATUS_AKTIF],
+                'new_values' => [
+                    'status' => ApplicantRestriction::STATUS_DICABUT,
+                    'nomor_surat_pencabutan' => $nomorSurat,
+                    'tanggal_surat_pencabutan' => $tanggalSurat instanceof \DateTimeInterface ? $tanggalSurat->format('Y-m-d') : $tanggalSurat,
+                ],
+                'reason' => $alasan,
             ]);
 
             return $locked;

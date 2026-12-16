@@ -98,6 +98,13 @@ class Booking extends Model
      */
     public const CLOSED_STATUSES = ['rejected', 'expired', 'cancelled'];
 
+    /**
+     * Kolom nilai sewa yang perubahannya dicatat pada jejak audit.
+     *
+     * @var array<int, string>
+     */
+    public const AUDITED_VALUE_ATTRIBUTES = ['nilai_sewa_tahunan', 'total_nilai_sewa', 'durasi_sewa_tahun', 'skema_pembayaran'];
+
     /** Sisa hari (inklusif) menjelang batas penandatanganan PKS yang dihitung "mendekati batas". */
     public const SIGNING_WARNING_DAYS = 14;
 
@@ -150,6 +157,10 @@ class Booking extends Model
 
         // Gerbang jendela 5 hari kerja di model agar seluruh jalur ubah status terblokir.
         static::updating(function (Booking $booking) {
+            if ($booking->isDirty('status') && ($skipReason = $booking->skippedNegotiationReason((string) $booking->status))) {
+                throw ValidationException::withMessages(['status' => $skipReason]);
+            }
+
             if ($booking->isDirty('status') && ($reason = $booking->submissionWindowBlockReason((string) $booking->status))) {
                 throw ValidationException::withMessages(['status' => $reason]);
             }
@@ -204,6 +215,20 @@ class Booking extends Model
         });
 
         static::updated(function ($booking) {
+            $valueChanges = array_intersect_key($booking->getChanges(), array_flip(self::AUDITED_VALUE_ATTRIBUTES));
+
+            if ($valueChanges !== []) {
+                AuditLog::create([
+                    'user_id' => Auth::id(),
+                    'auditable_type' => static::class,
+                    'auditable_id' => $booking->getKey(),
+                    'booking_id' => $booking->getKey(),
+                    'action' => 'nilai_sewa_diubah',
+                    'old_values' => array_intersect_key($booking->getOriginal(), $valueChanges),
+                    'new_values' => $valueChanges,
+                ]);
+            }
+
             if ($booking->wasChanged('status')) {
                 $booking->recordStatusHistory($booking->getOriginal('status'), $booking->status);
             }
@@ -1277,6 +1302,34 @@ class Booking extends Model
      * @var array<int, string>
      */
     public const WINDOW_GATED_TARGETS = ['field_survey', 'negotiation', 'governor_approval', 'approved'];
+
+    /**
+     * Pengajuan di Survei tidak boleh melompati Negosiasi ke tahap persetujuan atau PKS (berlaku di semua jalur).
+     */
+    public function skippedNegotiationReason(string $newStatus): ?string
+    {
+        $current = $this->getOriginal('status') ?? $this->status;
+
+        if ($current === 'field_survey' && in_array($newStatus, ['governor_approval', 'approved', 'contract_signed'], true)) {
+            return 'Pengajuan tidak dapat melompati tahap Negosiasi: dari Survei lapangan, lanjutkan dahulu ke Negosiasi.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Apakah jendela 5 hari kerja masih berjalan bagi pengajuan di tahap verifikasi berkas (tanpa efek samping).
+     */
+    public function isSubmissionWindowOpen(): bool
+    {
+        $current = $this->getOriginal('status') ?? $this->status;
+
+        return $current === 'document_review'
+            && ! $this->is_beauty_contest_winner
+            && $this->beauty_contest_status !== 'completed'
+            && $this->deadline_at !== null
+            && now()->lte($this->deadline_at);
+    }
 
     /**
      * Gerbang jendela 5 hari kerja: dari 'document_review' pengajuan tidak boleh maju ke survei (atau lompatan
