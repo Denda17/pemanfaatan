@@ -527,140 +527,140 @@ class TerminPaymentsRelationManager extends RelationManager
                             ->send();
                     }),
 
-                Tables\Actions\Action::make('koreksi_pengesahan')
-                    ->label('Koreksi / Batalkan Pengesahan')
-                    ->icon('heroicon-o-arrow-uturn-left')
-                    ->color('warning')
-                    ->authorize('verify')
-                    ->visible(fn (BookingPayment $record): bool => $record->status_pembayaran === 'lunas')
-                    ->modalHeading('Koreksi / Batalkan Pengesahan Lunas')
-                    ->modalDescription('Setiap koreksi tercatat di riwayat perubahan beserta alasannya.')
-                    ->fillForm(fn (BookingPayment $record): array => [
-                        'nominal_disetor' => $record->nominal_disetor,
-                        'id_registrasi_skpd' => $record->id_registrasi_skpd,
-                        'tanggal_penetapan_skpd' => $record->tanggal_penetapan_skpd,
-                        'skpd_file_path' => $record->skpd_file_path,
-                        'skpd_file_name' => $record->skpd_file_name,
-                    ])
-                    ->form(fn (BookingPayment $record): array => [
-                        Forms\Components\Radio::make('jenis')
-                            ->label('Jenis Tindakan')
-                            ->options([
-                                'koreksi_nominal' => 'Koreksi nominal disetor (tetap lunas)',
-                                'koreksi_skpd' => 'Ganti data / berkas SKPD (tetap lunas)',
-                                'batalkan' => 'Batalkan pengesahan (kembali menunggu verifikasi)',
-                            ])
-                            ->default('koreksi_nominal')
-                            ->required()
-                            ->live(),
-                        Forms\Components\TextInput::make('nominal_disetor')
-                            ->label('Nominal Disetor yang Benar (Rp)')
-                            ->numeric()
-                            ->prefix('Rp')
-                            ->minValue(1)
-                            ->required(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_nominal')
-                            ->visible(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_nominal'),
-                        Forms\Components\Group::make([
-                            Forms\Components\TextInput::make('id_registrasi_skpd')
-                                ->label('ID Registrasi SKPD')
-                                ->helperText('Tertera pada SKPD dari aplikasi Bapenda. Hanya angka dan tidak boleh sama dengan SKPD setoran lain.')
-                                ->required(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_skpd')
-                                ->maxLength(50)
-                                ->rules(['regex:/^\d+$/'])
-                                ->validationMessages(['regex' => 'ID Registrasi hanya boleh berisi angka.'])
-                                ->unique(BookingPayment::class, 'id_registrasi_skpd', ignorable: $record),
-                            Forms\Components\DatePicker::make('tanggal_penetapan_skpd')
-                                ->label('Tanggal Penetapan SKPD')
-                                ->required(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_skpd')
-                                ->maxDate(now()),
-                            Forms\Components\FileUpload::make('skpd_file_path')
-                                ->label('Berkas SKPD (PDF/Gambar)')
-                                ->required(false)
-                                ->disk('local')
-                                ->directory('booking-skpd')
-                                ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
-                                ->maxSize(10240)
-                                ->storeFileNamesIn('skpd_file_name')
-                                ->openable()
-                                ->downloadable(),
-                        ])->visible(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_skpd'),
-                        Forms\Components\Textarea::make('alasan')
-                            ->label('Alasan Koreksi (wajib, tercatat di riwayat)')
-                            ->rows(3)
-                            ->required()
-                            ->minLength(10)
-                            ->maxLength(1000),
-                    ])
-                    ->action(function (BookingPayment $record, array $data): void {
-                        $booking = $record->booking;
-                        $isFirst = (int) $record->termin_ke === 1;
-
-                        if ($data['jenis'] === 'batalkan' && $isFirst && $booking
-                            && ($booking->status === 'contract_signed' || $booking->documents()->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))->exists())) {
-                            Notification::make()
-                                ->title('Pengesahan Tidak Dapat Dibatalkan')
-                                ->body('PKS sudah dicatat berdasarkan setoran pertama ini. Hapus/koreksi PKS terlebih dahulu, atau gunakan koreksi nominal.')
-                                ->danger()
-                                ->send();
-
-                            return;
-                        }
-
-                        $record->settlementUnlocked = true;
-                        $record->auditReason = $data['alasan'];
-
-                        if ($data['jenis'] === 'koreksi_skpd') {
-                            $record->auditAction = 'koreksi_skpd';
-                            $record->update([
-                                'id_registrasi_skpd' => $data['id_registrasi_skpd'],
-                                'tanggal_penetapan_skpd' => $data['tanggal_penetapan_skpd'],
-                                'skpd_file_path' => $data['skpd_file_path'] ?? $record->skpd_file_path,
-                                'skpd_file_name' => $data['skpd_file_name'] ?? $record->skpd_file_name,
-                            ]);
-                        } elseif ($data['jenis'] === 'koreksi_nominal') {
-                            $record->auditAction = 'koreksi_nominal';
-                            $record->update(['nominal_disetor' => $data['nominal_disetor']]);
-
-                            if ($isFirst) {
-                                $booking?->update(['nominal_disetor_pertama' => $data['nominal_disetor']]);
-                            }
-                        } else {
-                            $record->auditAction = 'batalkan_pengesahan';
-                            $record->update([
-                                'status_pembayaran' => 'pending_verifikasi',
-                                'verified_by' => null,
-                                'verified_at' => null,
-                                // SKPD lama dilepas agar ID-nya dapat dipakai ulang; berkas tetap diarsipkan dan tercatat di riwayat.
-                                'id_registrasi_skpd' => null,
-                                'tanggal_penetapan_skpd' => null,
-                                'skpd_file_path' => null,
-                            ]);
-
-                            if ($isFirst) {
-                                $booking?->update(['nominal_disetor_pertama' => null]);
-                            }
-                        }
-
-                        Notification::make()
-                            ->title($data['jenis'] === 'batalkan' ? 'Pengesahan Dibatalkan' : 'Setoran Dikoreksi')
-                            ->body(static::terminLabel($record).' diperbarui dan tercatat di riwayat perubahan.')
-                            ->warning()
-                            ->send();
-                    }),
-
-                Tables\Actions\Action::make('riwayat_perubahan')
-                    ->label('Riwayat Perubahan')
-                    ->icon('heroicon-o-clock')
-                    ->color('gray')
-                    ->authorize('view')
-                    ->modalHeading(fn (BookingPayment $record): string => 'Riwayat Perubahan '.static::terminLabel($record))
-                    ->modalContent(fn (BookingPayment $record) => view('filament.booking-payment-audit-log', [
-                        'logs' => $record->auditLogs()->with('user')->get(),
-                    ]))
-                    ->modalSubmitAction(false)
-                    ->modalCancelActionLabel('Tutup'),
-
                 Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('koreksi_pengesahan')
+                        ->label('Koreksi / Batalkan Pengesahan')
+                        ->icon('heroicon-o-arrow-uturn-left')
+                        ->color('warning')
+                        ->authorize('verify')
+                        ->visible(fn (BookingPayment $record): bool => $record->status_pembayaran === 'lunas')
+                        ->modalHeading('Koreksi / Batalkan Pengesahan Lunas')
+                        ->modalDescription('Setiap koreksi tercatat di riwayat perubahan beserta alasannya.')
+                        ->fillForm(fn (BookingPayment $record): array => [
+                            'nominal_disetor' => $record->nominal_disetor,
+                            'id_registrasi_skpd' => $record->id_registrasi_skpd,
+                            'tanggal_penetapan_skpd' => $record->tanggal_penetapan_skpd,
+                            'skpd_file_path' => $record->skpd_file_path,
+                            'skpd_file_name' => $record->skpd_file_name,
+                        ])
+                        ->form(fn (BookingPayment $record): array => [
+                            Forms\Components\Radio::make('jenis')
+                                ->label('Jenis Tindakan')
+                                ->options([
+                                    'koreksi_nominal' => 'Koreksi nominal disetor (tetap lunas)',
+                                    'koreksi_skpd' => 'Ganti data / berkas SKPD (tetap lunas)',
+                                    'batalkan' => 'Batalkan pengesahan (kembali menunggu verifikasi)',
+                                ])
+                                ->default('koreksi_nominal')
+                                ->required()
+                                ->live(),
+                            Forms\Components\TextInput::make('nominal_disetor')
+                                ->label('Nominal Disetor yang Benar (Rp)')
+                                ->numeric()
+                                ->prefix('Rp')
+                                ->minValue(1)
+                                ->required(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_nominal')
+                                ->visible(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_nominal'),
+                            Forms\Components\Group::make([
+                                Forms\Components\TextInput::make('id_registrasi_skpd')
+                                    ->label('ID Registrasi SKPD')
+                                    ->helperText('Tertera pada SKPD dari aplikasi Bapenda. Hanya angka dan tidak boleh sama dengan SKPD setoran lain.')
+                                    ->required(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_skpd')
+                                    ->maxLength(50)
+                                    ->rules(['regex:/^\d+$/'])
+                                    ->validationMessages(['regex' => 'ID Registrasi hanya boleh berisi angka.'])
+                                    ->unique(BookingPayment::class, 'id_registrasi_skpd', ignorable: $record),
+                                Forms\Components\DatePicker::make('tanggal_penetapan_skpd')
+                                    ->label('Tanggal Penetapan SKPD')
+                                    ->required(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_skpd')
+                                    ->maxDate(now()),
+                                Forms\Components\FileUpload::make('skpd_file_path')
+                                    ->label('Berkas SKPD (PDF/Gambar)')
+                                    ->required(false)
+                                    ->disk('local')
+                                    ->directory('booking-skpd')
+                                    ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+                                    ->maxSize(10240)
+                                    ->storeFileNamesIn('skpd_file_name')
+                                    ->openable()
+                                    ->downloadable(),
+                            ])->visible(fn (Forms\Get $get): bool => $get('jenis') === 'koreksi_skpd'),
+                            Forms\Components\Textarea::make('alasan')
+                                ->label('Alasan Koreksi (wajib, tercatat di riwayat)')
+                                ->rows(3)
+                                ->required()
+                                ->minLength(10)
+                                ->maxLength(1000),
+                        ])
+                        ->action(function (BookingPayment $record, array $data): void {
+                            $booking = $record->booking;
+                            $isFirst = (int) $record->termin_ke === 1;
+
+                            if ($data['jenis'] === 'batalkan' && $isFirst && $booking
+                                && ($booking->status === 'contract_signed' || $booking->documents()->whereHas('requirement', fn ($q) => $q->where('kode', 'REQ_PERJANJIAN_SEWA'))->exists())) {
+                                Notification::make()
+                                    ->title('Pengesahan Tidak Dapat Dibatalkan')
+                                    ->body('PKS sudah dicatat berdasarkan setoran pertama ini. Hapus/koreksi PKS terlebih dahulu, atau gunakan koreksi nominal.')
+                                    ->danger()
+                                    ->send();
+
+                                return;
+                            }
+
+                            $record->settlementUnlocked = true;
+                            $record->auditReason = $data['alasan'];
+
+                            if ($data['jenis'] === 'koreksi_skpd') {
+                                $record->auditAction = 'koreksi_skpd';
+                                $record->update([
+                                    'id_registrasi_skpd' => $data['id_registrasi_skpd'],
+                                    'tanggal_penetapan_skpd' => $data['tanggal_penetapan_skpd'],
+                                    'skpd_file_path' => $data['skpd_file_path'] ?? $record->skpd_file_path,
+                                    'skpd_file_name' => $data['skpd_file_name'] ?? $record->skpd_file_name,
+                                ]);
+                            } elseif ($data['jenis'] === 'koreksi_nominal') {
+                                $record->auditAction = 'koreksi_nominal';
+                                $record->update(['nominal_disetor' => $data['nominal_disetor']]);
+
+                                if ($isFirst) {
+                                    $booking?->update(['nominal_disetor_pertama' => $data['nominal_disetor']]);
+                                }
+                            } else {
+                                $record->auditAction = 'batalkan_pengesahan';
+                                $record->update([
+                                    'status_pembayaran' => 'pending_verifikasi',
+                                    'verified_by' => null,
+                                    'verified_at' => null,
+                                    // SKPD lama dilepas agar ID-nya dapat dipakai ulang; berkas tetap diarsipkan dan tercatat di riwayat.
+                                    'id_registrasi_skpd' => null,
+                                    'tanggal_penetapan_skpd' => null,
+                                    'skpd_file_path' => null,
+                                ]);
+
+                                if ($isFirst) {
+                                    $booking?->update(['nominal_disetor_pertama' => null]);
+                                }
+                            }
+
+                            Notification::make()
+                                ->title($data['jenis'] === 'batalkan' ? 'Pengesahan Dibatalkan' : 'Setoran Dikoreksi')
+                                ->body(static::terminLabel($record).' diperbarui dan tercatat di riwayat perubahan.')
+                                ->warning()
+                                ->send();
+                        }),
+
+                    Tables\Actions\Action::make('riwayat_perubahan')
+                        ->label('Riwayat Perubahan')
+                        ->icon('heroicon-o-clock')
+                        ->color('gray')
+                        ->authorize('view')
+                        ->modalHeading(fn (BookingPayment $record): string => 'Riwayat Perubahan '.static::terminLabel($record))
+                        ->modalContent(fn (BookingPayment $record) => view('filament.booking-payment-audit-log', [
+                            'logs' => $record->auditLogs()->with('user')->get(),
+                        ]))
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Tutup'),
+
                     Tables\Actions\EditAction::make(),
                     Tables\Actions\DeleteAction::make(),
                 ])->label('Lainnya'),
