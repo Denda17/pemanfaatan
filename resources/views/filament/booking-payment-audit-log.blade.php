@@ -7,6 +7,7 @@
         'tolak_bukti' => 'Bukti ditolak',
         'terbitkan_kode' => 'Kode billing diterbitkan',
         'koreksi_nominal' => 'Koreksi nominal',
+        'koreksi_skpd' => 'Koreksi SKPD',
         'batalkan_pengesahan' => 'Pengesahan dibatalkan',
     ];
     $fieldLabels = [
@@ -21,6 +22,9 @@
         'status_pembayaran' => 'Status',
         'verified_by' => 'Diverifikasi oleh (ID)',
         'verified_at' => 'Waktu verifikasi',
+        'id_registrasi_skpd' => 'ID Registrasi SKPD',
+        'tanggal_penetapan_skpd' => 'Tanggal penetapan SKPD',
+        'skpd_file_path' => 'Berkas SKPD',
     ];
 @endphp
 

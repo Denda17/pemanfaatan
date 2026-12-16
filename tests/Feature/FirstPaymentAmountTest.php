@@ -16,6 +16,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesSkpdData;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use Tests\TestCase;
 class FirstPaymentAmountTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesSkpdData;
 
     private User $admin;
 
@@ -147,11 +149,11 @@ class FirstPaymentAmountTest extends TestCase
         $manager = fn () => Livewire::actingAs($this->admin)
             ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class]);
 
-        $manager()->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 100000000])
+        $manager()->callTableAction('verifikasi_lunas', $payment, data: $this->skpdData() + ['nominal_disetor' => 100000000])
             ->assertHasTableActionErrors(['catatan_selisih' => 'required']);
         $this->assertSame('pending_verifikasi', $payment->fresh()->status_pembayaran);
 
-        $manager()->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 100000000, 'catatan_selisih' => 'Kurang 25 jt, dilunasi bersama Termin 2.'])
+        $manager()->callTableAction('verifikasi_lunas', $payment, data: $this->skpdData() + ['nominal_disetor' => 100000000, 'catatan_selisih' => 'Kurang 25 jt, dilunasi bersama Termin 2.'])
             ->assertHasNoTableActionErrors();
 
         $payment->refresh();
@@ -168,7 +170,7 @@ class FirstPaymentAmountTest extends TestCase
 
         Livewire::actingAs($this->admin)
             ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
-            ->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 125000000])
+            ->callTableAction('verifikasi_lunas', $payment, data: $this->skpdData() + ['nominal_disetor' => 125000000])
             ->assertHasNoTableActionErrors();
 
         $this->assertSame('lunas', $payment->fresh()->status_pembayaran);
@@ -185,11 +187,11 @@ class FirstPaymentAmountTest extends TestCase
         $manager = fn () => Livewire::actingAs($this->admin)
             ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class]);
 
-        $manager()->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 290000000])
+        $manager()->callTableAction('verifikasi_lunas', $payment, data: $this->skpdData() + ['nominal_disetor' => 290000000])
             ->assertHasTableActionErrors(['catatan_selisih' => 'required']);
         $this->assertSame('pending_verifikasi', $payment->fresh()->status_pembayaran);
 
-        $manager()->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 290000000, 'catatan_selisih' => 'Potongan administrasi bank Rp 10 jt.'])
+        $manager()->callTableAction('verifikasi_lunas', $payment, data: $this->skpdData() + ['nominal_disetor' => 290000000, 'catatan_selisih' => 'Potongan administrasi bank Rp 10 jt.'])
             ->assertHasNoTableActionErrors();
 
         $this->assertSame('lunas', $payment->fresh()->status_pembayaran);

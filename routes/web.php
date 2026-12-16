@@ -98,6 +98,9 @@ Route::middleware(['auth', 'throttle:document-access'])->group(function () {
     Route::get('/booking-payments/{payment}/view', [BookingDocumentAccessController::class, 'viewPaymentProof'])
         ->name('booking.payments.view')
         ->whereNumber('payment');
+    Route::get('/booking-payments/{payment}/skpd', [BookingDocumentAccessController::class, 'viewSkpd'])
+        ->name('booking.payments.skpd')
+        ->whereNumber('payment');
     Route::get('/booking-payments/{payment}/kode-bayar', [BookingDocumentAccessController::class, 'viewBillingCode'])
         ->name('booking.payments.billing-code')
         ->whereNumber('payment');

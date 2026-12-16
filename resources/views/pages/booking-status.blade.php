@@ -1418,6 +1418,17 @@
                                                         @endif
                                                     </div>
 
+                                                    @if($terminPayment?->skpd_file_path)
+                                                        <div class="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex flex-wrap items-center gap-x-4 gap-y-1">
+                                                            <span class="font-extrabold">SKPD (Bukti Penerimaan Resmi)</span>
+                                                            <span>ID Registrasi: <strong>{{ $terminPayment->id_registrasi_skpd }}</strong></span>
+                                                            @if($terminPayment->tanggal_penetapan_skpd)
+                                                                <span>Ditetapkan: <strong>{{ $terminPayment->tanggal_penetapan_skpd->locale('id')->translatedFormat('d M Y') }}</strong></span>
+                                                            @endif
+                                                            <a href="{{ $terminPayment->skpd_url }}" target="_blank" class="text-emerald-800 font-extrabold hover:underline">Lihat SKPD</a>
+                                                        </div>
+                                                    @endif
+
                                                     @if($catatanTermin)
                                                         <div class="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
                                                             <strong class="font-bold">Catatan Verifikator Kasda:</strong> {{ $catatanTermin }}

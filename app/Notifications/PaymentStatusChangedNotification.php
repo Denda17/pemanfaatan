@@ -48,6 +48,10 @@ class PaymentStatusChangedNotification extends Notification implements ShouldQue
             ->greeting("Yth. {$booking->nama_pemohon},")
             ->line($line);
 
+        if ($this->paymentStatus === 'lunas' && filled($this->payment->id_registrasi_skpd)) {
+            $mail->line("SKPD (Surat Ketetapan Penerimaan Daerah) telah terbit dengan ID Registrasi **{$this->payment->id_registrasi_skpd}**. Dokumen dapat dilihat pada halaman status pembayaran.");
+        }
+
         if ($this->paymentStatus === 'ditolak' && filled($this->payment->catatan)) {
             $mail->line("Catatan petugas: {$this->payment->catatan}");
         }

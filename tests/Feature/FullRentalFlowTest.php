@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Concerns\ProvidesApplicantIdentity;
+use Tests\Concerns\ProvidesSkpdData;
 use Tests\Concerns\SettlesFirstPayment;
 use Tests\TestCase;
 
@@ -32,6 +33,7 @@ class FullRentalFlowTest extends TestCase
 {
     use DatabaseTransactions;
     use ProvidesApplicantIdentity;
+    use ProvidesSkpdData;
     use SettlesFirstPayment;
 
     private User $admin;
@@ -319,7 +321,7 @@ class FullRentalFlowTest extends TestCase
         $this->assertEquals(72000000, $payment->nominal_kewajiban);
         $this->assertSame('approved', $this->changeStatus($booking, 'contract_signed'), 'termin 1 belum disahkan');
 
-        $manager()->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => 72000000]);
+        $manager()->callTableAction('verifikasi_lunas', $payment, data: $this->skpdData() + ['nominal_disetor' => 72000000]);
 
         $this->adminDocument($booking, 'REQ_PERJANJIAN_SEWA', '045/PKS/2026', now()->toDateString());
         $this->assertSame('contract_signed', $this->changeStatus($booking, 'contract_signed'));

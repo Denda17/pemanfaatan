@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesSkpdData;
 use Tests\TestCase;
 
 /**
@@ -20,6 +21,7 @@ use Tests\TestCase;
 class PaymentSettlementAuditTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesSkpdData;
 
     private Booking $booking;
 
@@ -71,7 +73,7 @@ class PaymentSettlementAuditTest extends TestCase
     {
         $payment = $this->payment('pending_verifikasi');
 
-        $this->manager()->callTableAction('verifikasi_lunas', $payment, ['nominal_disetor' => 10000000]);
+        $this->manager()->callTableAction('verifikasi_lunas', $payment, $this->skpdData() + ['nominal_disetor' => 10000000]);
 
         $log = AuditLog::where('auditable_id', $payment->id)->where('action', 'sahkan_lunas')->firstOrFail();
         $this->assertSame($this->admin->id, $log->user_id);
@@ -168,7 +170,7 @@ class PaymentSettlementAuditTest extends TestCase
     public function test_history_modal_lists_changes(): void
     {
         $payment = $this->payment('pending_verifikasi');
-        $this->manager()->callTableAction('verifikasi_lunas', $payment, ['nominal_disetor' => 10000000]);
+        $this->manager()->callTableAction('verifikasi_lunas', $payment, $this->skpdData() + ['nominal_disetor' => 10000000]);
 
         $this->manager()->mountTableAction('riwayat_perubahan', $payment)->assertSee('Disahkan lunas');
     }

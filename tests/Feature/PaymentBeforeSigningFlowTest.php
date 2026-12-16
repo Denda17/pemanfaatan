@@ -20,11 +20,13 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Tests\Concerns\ProvidesSkpdData;
 use Tests\TestCase;
 
 class PaymentBeforeSigningFlowTest extends TestCase
 {
     use DatabaseTransactions;
+    use ProvidesSkpdData;
 
     private User $applicant;
 
@@ -139,7 +141,7 @@ class PaymentBeforeSigningFlowTest extends TestCase
     {
         Livewire::actingAs($this->admin())
             ->test(TerminPaymentsRelationManager::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class])
-            ->callTableAction('verifikasi_lunas', $payment, data: ['nominal_disetor' => $payment->nominal_kewajiban]);
+            ->callTableAction('verifikasi_lunas', $payment, data: $this->skpdData() + ['nominal_disetor' => $payment->nominal_kewajiban]);
     }
 
     private function addPks(Booking $booking): BookingDocument

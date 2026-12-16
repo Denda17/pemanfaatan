@@ -65,6 +65,29 @@ class BookingDocumentAccessController extends Controller
     }
 
     /**
+     * Tampilkan / stream SKPD (Surat Ketetapan Penerimaan Daerah) setoran termin.
+     */
+    public function viewSkpd(Request $request, BookingPayment $payment): BinaryFileResponse
+    {
+        $booking = $payment->booking;
+        $user = Auth::user();
+
+        if (! $booking || ! $user?->can('view', $booking)) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk melihat SKPD ini.');
+        }
+
+        if (! $payment->skpd_file_path) {
+            abort(404, 'SKPD belum diunggah oleh petugas.');
+        }
+
+        $path = $this->resolveFilePath($payment->skpd_file_path);
+
+        $this->logAccess('Lihat SKPD', "BookingPayment #{$payment->id} (Termin ke-{$payment->termin_ke})", $booking);
+
+        return $this->serveFile($path, $payment->skpd_file_name ?? basename($path));
+    }
+
+    /**
      * Tampilkan / stream berkas kode bayar / surat tagihan termin secara aman.
      */
     public function viewBillingCode(Request $request, BookingPayment $payment): BinaryFileResponse

@@ -35,6 +35,9 @@ class BookingPayment extends Model
         'status_pembayaran',
         'verified_by',
         'verified_at',
+        'id_registrasi_skpd',
+        'tanggal_penetapan_skpd',
+        'skpd_file_path',
     ];
 
     /** Nama aksi resmi yang dicatat pada jejak audit; diisi oleh tindakan petugas sebelum menyimpan. */
@@ -69,6 +72,10 @@ class BookingPayment extends Model
         'catatan',
         'verified_by',
         'verified_at',
+        'id_registrasi_skpd',
+        'tanggal_penetapan_skpd',
+        'skpd_file_path',
+        'skpd_file_name',
     ];
 
     protected $casts = [
@@ -78,6 +85,7 @@ class BookingPayment extends Model
         'nominal_disetor' => 'decimal:2',
         'tanggal_bayar' => 'date',
         'tanggal_jatuh_tempo' => 'date',
+        'tanggal_penetapan_skpd' => 'date',
         'tanggal_surat' => 'date',
         'kode_diminta_at' => 'datetime',
         'kode_diterbitkan_at' => 'datetime',
@@ -188,6 +196,11 @@ class BookingPayment extends Model
         }
 
         return route('booking.payments.view', $this);
+    }
+
+    public function getSkpdUrlAttribute(): ?string
+    {
+        return $this->skpd_file_path ? route('booking.payments.skpd', $this) : null;
     }
 
     public function getKodeBayarFileUrlAttribute(): ?string
