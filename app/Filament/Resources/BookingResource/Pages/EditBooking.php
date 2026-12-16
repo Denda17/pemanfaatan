@@ -11,12 +11,38 @@ use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 
 class EditBooking extends EditRecord
 {
     protected static string $resource = BookingResource::class;
+
+    /**
+     * Dibuka dari daftar dengan tab relasi tertentu (mis. Pelunasan Uang Sewa): gulir ke bagian tab itu.
+     */
+    public function boot(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::PAGE_END,
+            fn (): HtmlString => new HtmlString(<<<'HTML'
+                <script>
+                    (function () {
+                        const scrollToRelations = () => {
+                            if (! new URLSearchParams(window.location.search).has('activeRelationManager')) { return; }
+                            const target = document.querySelector('.fi-resource-relation-managers');
+                            if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+                        };
+                        setTimeout(scrollToRelations, 300);
+                    })();
+                </script>
+                HTML),
+            scopes: static::class,
+        );
+    }
 
     protected function beforeSave(): void
     {

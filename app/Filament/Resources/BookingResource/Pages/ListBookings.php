@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\BookingResource\Pages;
 
 use App\Filament\Resources\BookingResource;
+use App\Filament\Resources\BookingResource\RelationManagers\TerminPaymentsRelationManager;
 use App\Models\Booking;
+use Closure;
 use Filament\Actions;
 use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
@@ -12,6 +14,26 @@ use Illuminate\Database\Eloquent\Builder;
 class ListBookings extends ListRecords
 {
     protected static string $resource = BookingResource::class;
+
+    /** Tab daftar yang tujuan kerjanya pembayaran: klik baris langsung membuka bagian Pelunasan Uang Sewa. */
+    private const PAYMENT_TABS = ['minta_kode_bayar', 'verifikasi_bayar'];
+
+    protected function getTableRecordUrlUsing(): ?Closure
+    {
+        return function (Booking $record): ?string {
+            if (! BookingResource::canEdit($record)) {
+                return null;
+            }
+
+            $parameters = ['record' => $record];
+
+            if (in_array($this->activeTab, self::PAYMENT_TABS, true)) {
+                $parameters['activeRelationManager'] = array_search(TerminPaymentsRelationManager::class, BookingResource::getRelations(), true);
+            }
+
+            return BookingResource::getUrl('edit', $parameters);
+        };
+    }
 
     protected function getHeaderActions(): array
     {
